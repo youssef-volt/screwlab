@@ -1,0 +1,127 @@
+"""A lead screw as an actuator: what it lifts, what it costs, and when it holds itself.
+
+A lead screw converts torque into thrust through an inclined plane wrapped round a cylinder. The
+incline's angle is set by the lead and the mean diameter, and everything else follows from it: the
+torque to raise a load, the efficiency of the conversion, whether the load runs the screw back down
+when the motor lets go, and the speed at which the screw itself starts to whirl.
+
+Every number here is a model. The friction coefficient is a parameter rather than a measured value,
+the thread is treated as a square thread with the flank angle ignored, and nothing here was run on a
+real screw.
+"""
+import math
+
+#: gravitational acceleration, m/s^2
+G = 9.81
+
+
+def mean_diameter(nominal_m: float, pitch_m: float) -> float:
+    """Mean thread diameter: the nominal diameter less half a pitch, the usual approximation."""
+    if nominal_m <= 0.0 or pitch_m <= 0.0:
+        raise ValueError("diameter and pitch must be positive")
+    return nominal_m - 0.5 * pitch_m
+
+
+def lead_angle(nominal_m: float, lead_m: float) -> float:
+    """The thread's lead angle, radians: ``tan(lambda) = lead / (pi d_m)``."""
+    dm = mean_diameter(nominal_m, lead_m)
+    return math.atan(lead_m / (math.pi * dm))
+
+
+def raise_torque(thrust_n: float, nominal_m: float, lead_m: float, mu: float) -> float:
+    """Torque to raise ``thrust_n`` against the load, N m, for a square thread.
+
+    ``T = F d_m / 2 * (l + pi mu d_m) / (pi d_m - mu l)``, which is the inclined plane's force balance
+    with the collar friction left out.
+    """
+    dm = mean_diameter(nominal_m, lead_m)
+    num = lead_m + math.pi * mu * dm
+    den = math.pi * dm - mu * lead_m
+    if den <= 0.0:
+        raise ValueError("friction too high for this thread: the plane locks")
+    return thrust_n * dm / 2.0 * num / den
+
+
+def lower_torque(thrust_n: float, nominal_m: float, lead_m: float, mu: float) -> float:
+    """Torque to hold the load as it descends, N m. Negative means the screw holds itself."""
+    dm = mean_diameter(nominal_m, lead_m)
+    num = math.pi * mu * dm - lead_m
+    den = math.pi * dm + mu * lead_m
+    return thrust_n * dm / 2.0 * num / den
+
+
+def efficiency(nominal_m: float, lead_m: float, mu: float) -> float:
+    """Fraction of the input work that comes out as thrust work, ``F l / (2 pi T)``."""
+    dm = mean_diameter(nominal_m, lead_m)
+    lam = math.atan(lead_m / (math.pi * dm))
+    phi = math.atan(mu)
+    return math.tan(lam) / math.tan(lam + phi)
+
+
+def self_locking(nominal_m: float, lead_m: float, mu: float) -> bool:
+    """Whether the load holds without a brake: the thread locks when ``mu >= tan(lambda)``."""
+    return mu >= math.tan(lead_angle(nominal_m, lead_m))
+
+
+def critical_speed_rpm(nominal_m: float, length_m: float, end_fixed: bool = True,
+                       E_pa: float = 200.0e9, density: float = 7850.0) -> float:
+    """The speed at which the screw whirls, from the shaft's own first bending mode, in rpm.
+
+    A screw in compression between a nut and a bearing behaves as a column; the whirl speed is the
+    shaft's first lateral frequency, ``(k pi)^2 / (2 pi L^2) * sqrt(EI / (rho A))``, with ``k`` = 1
+    for a pinned-pinned span and 2 for one fixed end, times 60 to get rpm.
+    """
+    if length_m <= 0.0:
+        raise ValueError("length must be positive")
+    d = nominal_m
+    area = math.pi * d * d / 4.0
+    inertia = math.pi * d ** 4 / 64.0
+    k = 2.0 if end_fixed else 1.0
+    w = (k * math.pi) ** 2 / length_m ** 2 * math.sqrt(E_pa * inertia / (density * area))
+    return w * 60.0 / (2.0 * math.pi)
+
+
+def lift_capacity(thrust_allowable_n: float, nominal_m: float, lead_m: float, mu: float,
+                  motor_torque_nm: float) -> float:
+    """The thrust a given motor torque can raise, N: the inverse of ``raise_torque``."""
+    per_newton = raise_torque(1.0, nominal_m, lead_m, mu)
+    return motor_torque_nm / per_newton
+
+
+def case(nominal_m=0.020, lead_m=0.004, mu=0.15, thrust_n=5000.0, motor_torque_nm=5.0,
+         length_m=0.5):
+    """One screw, everything that matters about it, in one dictionary."""
+    dm = mean_diameter(nominal_m, lead_m)
+    lam = lead_angle(nominal_m, lead_m)
+    t_raise = raise_torque(thrust_n, nominal_m, lead_m, mu)
+    t_lower = lower_torque(thrust_n, nominal_m, lead_m, mu)
+    return {
+        "nominal_m": nominal_m, "lead_m": lead_m, "pitch_m": lead_m, "mean_diameter_m": dm,
+        "lead_angle_deg": math.degrees(lam), "mu": mu, "thrust_n": thrust_n,
+        "raise_torque_nm": t_raise, "lower_torque_nm": t_lower,
+        "efficiency": efficiency(nominal_m, lead_m, mu),
+        "self_locking": self_locking(nominal_m, lead_m, mu),
+        "critical_speed_rpm": critical_speed_rpm(nominal_m, length_m),
+        "lift_with_motor_n": lift_capacity(thrust_n, nominal_m, lead_m, mu, motor_torque_nm),
+        "motor_torque_nm": motor_torque_nm,
+    }
+
+
+def lead_angle_sweep(lead_angles_deg=(2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 20.0), mu=0.15,
+                     nominal_m=0.020, thrust_n=5000.0):
+    """Torque and efficiency against the lead angle, which is the design variable that matters.
+
+    The sweep stops at 20 degrees because past that the model stops describing a screw: the lead grows
+    faster than the diameter, the inclined plane is no longer shallow, and a real thread would be a
+    different kind of part.
+    """
+    rows = []
+    for lam_deg in lead_angles_deg:
+        lam = math.radians(lam_deg)
+        dm = mean_diameter(nominal_m, 0.001)
+        lead = math.tan(lam) * math.pi * dm
+        rows.append({"lead_angle_deg": lam_deg, "lead_m": lead,
+                     "raise_torque_nm": raise_torque(thrust_n, nominal_m, lead, mu),
+                     "efficiency": efficiency(nominal_m, lead, mu),
+                     "self_locking": self_locking(nominal_m, lead, mu)})
+    return rows

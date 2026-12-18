@@ -1,0 +1,106 @@
+"""Plain asserts, no pytest: python3 tests/test_screwlab.py"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from screwlab import screw
+
+fails = []
+ran = [0]
+
+
+def check(name, cond, detail=""):
+    ran[0] += 1
+    if cond:
+        print("ok   %s" % name)
+    else:
+        print("FAIL %s %s" % (name, detail))
+        fails.append(name)
+
+
+# --- geometry ---------------------------------------------------------------
+check("the mean diameter is the nominal less half a pitch",
+      abs(screw.mean_diameter(0.020, 0.004) - 0.018) < 1e-12)
+check("the lead angle of a 20 mm screw with a 4 mm lead is about 4 degrees",
+      abs(math.degrees(screw.lead_angle(0.020, 0.004)) - 4.046) < 0.01,
+      math.degrees(screw.lead_angle(0.020, 0.004)))
+check("a finer thread has a smaller lead angle",
+      screw.lead_angle(0.020, 0.002) < screw.lead_angle(0.020, 0.004))
+
+# --- torque and efficiency --------------------------------------------------
+check("frictionless, the raising torque is the thrust times the lead over 2 pi",
+      abs(screw.raise_torque(1000.0, 0.020, 0.004, 0.0) - 1000.0 * 0.004 / (2 * math.pi)) < 1e-12,
+      screw.raise_torque(1000.0, 0.020, 0.004, 0.0))
+check("and a frictionless screw is 100 percent efficient",
+      abs(screw.efficiency(0.020, 0.004, 0.0) - 1.0) < 1e-12)
+check("efficiency falls as friction rises",
+      screw.efficiency(0.020, 0.004, 0.05) > screw.efficiency(0.020, 0.004, 0.15)
+      > screw.efficiency(0.020, 0.004, 0.30))
+check("the efficiency is the work out over the work in, from the torque it just computed",
+      abs(screw.efficiency(0.020, 0.004, 0.15)
+          - 5000.0 * 0.004 / (2 * math.pi * screw.raise_torque(5000.0, 0.020, 0.004, 0.15))) < 1e-12)
+check("raising costs more torque than lowering",
+      screw.raise_torque(5000.0, 0.020, 0.004, 0.15) > screw.lower_torque(5000.0, 0.020, 0.004, 0.15))
+
+# --- self-locking -----------------------------------------------------------
+check("a screw locks when friction beats the tangent of the lead angle",
+      screw.self_locking(0.020, 0.004, 0.15) is True
+      and screw.self_locking(0.020, 0.004, 0.05) is False)
+check("and the boundary is exactly mu = tan(lambda)",
+      abs(math.tan(screw.lead_angle(0.020, 0.004)) - 0.0708) < 0.001,
+      math.tan(screw.lead_angle(0.020, 0.004)))
+check("a locking screw needs a positive torque to lower its load",
+      screw.lower_torque(5000.0, 0.020, 0.004, 0.15) > 0.0)
+check("a back-driving one needs a negative one, which is the brake it does not have",
+      screw.lower_torque(5000.0, 0.020, 0.010, 0.05) < 0.0)
+
+# --- critical speed ---------------------------------------------------------
+_fast = screw.critical_speed_rpm(0.020, 0.3)
+_slow = screw.critical_speed_rpm(0.020, 0.6)
+check("a longer screw whirls at a lower speed, as the square of its length",
+      abs(_fast / _slow - 4.0) < 0.05, (_fast, _slow))
+check("a fixed end raises it fourfold over pinned ends",
+      abs(screw.critical_speed_rpm(0.020, 0.5, True)
+          / screw.critical_speed_rpm(0.020, 0.5, False) - 4.0) < 0.01)
+check("a thicker screw whirls faster",
+      screw.critical_speed_rpm(0.030, 0.5) > screw.critical_speed_rpm(0.020, 0.5))
+
+# --- capacity ---------------------------------------------------------------
+_t = screw.raise_torque(1.0, 0.020, 0.004, 0.15)
+check("the lift capacity is the torque over the torque per newton",
+      abs(screw.lift_capacity(0.0, 0.020, 0.004, 0.15, 5.0) - 5.0 / _t) < 1e-9)
+check("and it is the inverse of the torque the case computes",
+      abs(screw.raise_torque(screw.lift_capacity(0.0, 0.020, 0.004, 0.15, 5.0),
+                             0.020, 0.004, 0.15) - 5.0) < 1e-9)
+
+# --- the sweep and the case -------------------------------------------------
+_sweep = screw.lead_angle_sweep()
+check("the sweep's torque rises with the lead angle",
+      all(a["raise_torque_nm"] < b["raise_torque_nm"] for a, b in zip(_sweep, _sweep[1:])))
+check("its efficiency rises too, up to the end of the usable range",
+      all(a["efficiency"] < b["efficiency"] for a, b in zip(_sweep, _sweep[1:])))
+check("and the shallow end of the sweep is the self-locking end",
+      _sweep[0]["self_locking"] is True and _sweep[-1]["self_locking"] is False)
+_case = screw.case()
+check("the case is self-locking and about a third efficient",
+      _case["self_locking"] is True and 0.25 < _case["efficiency"] < 0.40,
+      _case["efficiency"])
+
+# --- the README quotes what the model prints --------------------------------
+import bench
+_readme = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "README.md")).read()
+check("the README quotes the lead-angle table in full",
+      bench.lead_angle_table(screw.lead_angle_sweep()) in _readme)
+check("the README quotes the friction table in full", bench.friction_table() in _readme)
+check("the README quotes the length table in full", bench.length_table() in _readme)
+# the count includes this check, which has not been counted yet when its condition is evaluated
+check("the README states the number of checks this file runs",
+      ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
+
+print()
+if fails:
+    print("%d failure(s): %s" % (len(fails), ", ".join(fails)))
+    sys.exit(1)
+print("all %d checks passed" % ran[0])
