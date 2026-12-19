@@ -198,3 +198,91 @@ def lead_angle_sweep(lead_angles_deg=(2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 20.0), mu=
                      "efficiency": efficiency(nominal_m, lead, mu),
                      "self_locking": self_locking(nominal_m, lead, mu)})
     return rows
+
+
+#: the shaft's first-mode shape at a fraction of the span, normalised to 1 at its own antinode.
+#: Cantilever: the clamped-free mode with beta L = 1.875; pinned-pinned: a half sine.
+CANTILEVER_BETA_L = 1.875104068711961
+CANTILEVER_SIGMA = 0.7340955137581894
+
+
+def _mode_shape(xi: float, end_fixed: bool) -> float:
+    """The first bending mode at ``xi`` = x/L, normalised to 1 at the antinode (xi = 1)."""
+    if xi < 0.0 or xi > 1.0:
+        raise ValueError("the mode shape is defined on the span")
+    if end_fixed:
+        b = CANTILEVER_BETA_L
+        s = CANTILEVER_SIGMA
+        return ((math.cosh(b * xi) - math.cos(b * xi))
+                - s * (math.sinh(b * xi) - math.sin(b * xi))) / (
+                    (math.cosh(b) - math.cos(b)) - s * (math.sinh(b) - math.sin(b)))
+    return math.sin(math.pi * xi)
+
+
+#: the shaft's own generalised mass for the first mode, as a fraction of its total mass
+MODE_MASS_FRACTION = {True: 0.2427, False: 0.5}
+
+
+def critical_speed_with_nut_rpm(nominal_m: float, length_m: float, nut_mass_kg: float,
+                                nut_position_m: float | None = None, end_fixed: bool = True,
+                                E_pa: float = 200.0e9, density: float = 7850.0) -> float:
+    """The whirl speed with the nut's mass carried on the shaft, in rpm.
+
+    The bare shaft's whirl speed is its own first bending mode, and the nut is a point mass at the
+    antinode of it. Rayleigh's quotient for that is
+    ``omega^2 = omega_0^2 * m_eq / (m_eq + M phi(xi)^2)``, with ``m_eq`` the shaft's generalised mass
+    for that mode - 0.2427 of the shaft's mass for a clamped-free screw, 0.5 for a pinned span - and
+    ``phi`` the mode shape normalised to 1 at the antinode. So the drop is a factor
+    ``1/sqrt(1 + M phi^2 / m_eq)`` and nothing else: a nut as heavy as a clamped-free shaft's own
+    generalised mass halves the speed.
+
+    Two things to be honest about. Rayleigh with the shaft's *own* shape is an upper bound on the
+    speed the loaded shaft actually whirls at, because the mass pulls the mode towards itself and this
+    does not let it; the true drop with a heavy nut is a little larger. And the nut is taken as a point
+    mass with no rotary inertia, so a long nut is not modelled any better than a short one.
+    """
+    if nut_mass_kg < 0.0:
+        raise ValueError("a nut has a mass, not a negative one")
+    if length_m <= 0.0:
+        raise ValueError("length must be positive")
+    bare = critical_speed_rpm(nominal_m, length_m, end_fixed, E_pa, density)
+    if nut_mass_kg == 0.0:
+        return bare
+    area = math.pi * nominal_m * nominal_m / 4.0
+    shaft_mass = density * area * length_m
+    m_eq = MODE_MASS_FRACTION[bool(end_fixed)] * shaft_mass
+    xi = 1.0 if nut_position_m is None else nut_position_m / length_m
+    phi = _mode_shape(xi, end_fixed)
+    return bare / math.sqrt(1.0 + nut_mass_kg * phi * phi / m_eq)
+
+
+def nut_mass_sweep(nominal_m: float = 0.020, length_m: float = 0.5,
+                   nut_masses=(0.0, 0.05, 0.1, 0.2, 0.5)) -> list[dict]:
+    """Whirl speed against the nut's mass, each support case with the nut where it hurts most.
+
+    The nut costs the most at the antinode of the mode it is sitting on, and that is a different
+    place for each support: the free end of a clamped-free screw, the middle of a pinned span. Those
+    are the two columns, so a row is the worst case for that nut rather than a lucky position.
+    """
+    rows = []
+    for m in nut_masses:
+        fixed = critical_speed_rpm(nominal_m, length_m, end_fixed=True)
+        pinned = critical_speed_rpm(nominal_m, length_m, end_fixed=False)
+        fixed_nut = critical_speed_with_nut_rpm(nominal_m, length_m, m, None, end_fixed=True)
+        pinned_nut = critical_speed_with_nut_rpm(nominal_m, length_m, m, 0.5 * length_m,
+                                                 end_fixed=False)
+        rows.append({"nut_mass_kg": m, "fixed_bare_rpm": fixed, "fixed_nut_rpm": fixed_nut,
+                     "pinned_bare_rpm": pinned, "pinned_nut_rpm": pinned_nut,
+                     "fixed_drop": fixed / fixed_nut if fixed_nut else None,
+                     "pinned_drop": pinned / pinned_nut if pinned_nut else None})
+    return rows
+
+
+def nut_mass_markdown(rows: list[dict]) -> str:
+    out = ["| nut mass | clamped-free, nut at the end | drop | pinned span, nut at mid span | drop |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f kg | %.0f rpm | %.2fx | %.0f rpm | %.2fx |" % (
+            r["nut_mass_kg"], r["fixed_nut_rpm"], r["fixed_drop"],
+            r["pinned_nut_rpm"], r["pinned_drop"]))
+    return "\n".join(out)

@@ -127,6 +127,37 @@ check("and the efficiency falls as either omission comes in",
           for a, b in zip(bench.thread_case()["rows"], bench.thread_case()["rows"][1:3])))
 
 # the count includes this check, which has not been counted yet when its condition is evaluated
+# the nut's mass, which the critical speed used to ignore
+_nut_rows = screw.nut_mass_sweep()
+_area = math.pi * 0.020 ** 2 / 4.0
+_m_shaft = 7850.0 * _area * 0.5
+_m_eq_fixed = screw.MODE_MASS_FRACTION[True] * _m_shaft
+_m_eq_pinned = screw.MODE_MASS_FRACTION[False] * _m_shaft
+check("a nut three times the shaft's generalised mass halves the whirl speed",
+      abs(screw.critical_speed_with_nut_rpm(0.020, 0.5, 3.0 * _m_eq_fixed)
+          / screw.critical_speed_rpm(0.020, 0.5, True) - 0.5) < 1e-12)
+check("no nut is the bare screw, at either support",
+      screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.0) == screw.critical_speed_rpm(0.020, 0.5)
+      and screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.0, end_fixed=False)
+      == screw.critical_speed_rpm(0.020, 0.5, end_fixed=False))
+check("the drop is 1/sqrt(1 + M/m_eq) at the antinode and nothing else",
+      abs(screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.2)
+          / screw.critical_speed_rpm(0.020, 0.5, True)
+          - 1.0 / math.sqrt(1.0 + 0.2 / _m_eq_fixed)) < 1e-12)
+check("the mode is smaller at mid-span of a clamped-free screw, so the same nut costs less there",
+      screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.2, 0.25, True)
+      > screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.2, None, True))
+check("a nut at the end of a pinned span is at a node, so it costs nothing",
+      abs(screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.5, 0.0, False)
+          - screw.critical_speed_rpm(0.020, 0.5, False)) < 1e-9)
+check("the README quotes the nut-mass table it measured",
+      screw.nut_mass_markdown(_nut_rows) in _readme)
+check("the README states the drop a 0.2 kg nut costs",
+      "%.0f%%" % (100.0 * (1.0 - 1.0 / _nut_rows[3]["fixed_drop"])) in _readme
+      and "%.0f%%" % (100.0 * (1.0 - 1.0 / _nut_rows[3]["pinned_drop"])) in _readme,
+      (100.0 * (1.0 - 1.0 / _nut_rows[3]["fixed_drop"]),
+       100.0 * (1.0 - 1.0 / _nut_rows[3]["pinned_drop"])))
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 
