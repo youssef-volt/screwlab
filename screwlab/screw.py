@@ -286,3 +286,73 @@ def nut_mass_markdown(rows: list[dict]) -> str:
             r["nut_mass_kg"], r["fixed_nut_rpm"], r["fixed_drop"],
             r["pinned_nut_rpm"], r["pinned_drop"]))
     return "\n".join(out)
+
+
+def critical_speed_with_bearing_rpm(nominal_m: float, length_m: float,
+                                    bearing_nm_per_rad: float, end_fixed: bool = True,
+                                    E_pa: float = 200.0e9, density: float = 7850.0) -> float:
+    """The whirl speed with a real bearing at the root instead of an ideal clamp, in rpm.
+
+    The critical speed is the shaft's first bending mode, and the tables above treat the fixed end as
+    rigid: the slope there is zero. A ball-screw end support is a pair of bearings, and a bearing has
+    a rotational stiffness, so the slope at the support is whatever the moment over that stiffness
+    says. Rayleigh's quotient on the clamped shape with a root spring ``k`` gives
+
+        f = f_clamped / sqrt(1 + 3 EI / (k L)),
+
+    the same relation a bolted joint has in a beam problem: ``k = 3 EI / L`` halves the squared
+    frequency and takes the mode to 0.71 of the clamped value. As ``k`` goes to infinity this is the
+    clamped speed the other tables use, which is the check on it.
+    """
+    if bearing_nm_per_rad <= 0.0:
+        raise ValueError("a bearing has a stiffness")
+    if length_m <= 0.0:
+        raise ValueError("length must be positive")
+    bare = critical_speed_rpm(nominal_m, length_m, end_fixed, E_pa, density)
+    inertia = math.pi * nominal_m ** 4 / 64.0
+    return bare / math.sqrt(1.0 + 3.0 * E_pa * inertia / (bearing_nm_per_rad * length_m))
+
+
+def bearing_stiffness_sweep(nominal_m: float = 0.020, length_m: float = 0.5,
+                            stiffnesses=(1.0e3, 3.0e3, 1.0e4, 3.0e4, 1.0e5, 1.0e6)) -> list[dict]:
+    """Whirl speed against how stiff the end support is, and where the ideal clamp stops being one.
+
+    The Limits said the critical speed ignores the bearings' stiffness, which lowers it. This prices
+    that: the column to read is the ratio to the clamped speed, and the useful number is the stiffness
+    at which the screw has already lost a tenth of it - a support softer than that is not the rigid
+    end the table assumes, whatever its catalogue says about radial load.
+    """
+    inertia = math.pi * nominal_m ** 4 / 64.0
+    pivot = 3.0 * 200.0e9 * inertia / length_m
+    rows = []
+    for k in stiffnesses:
+        f = critical_speed_with_bearing_rpm(nominal_m, length_m, k)
+        clamped = critical_speed_rpm(nominal_m, length_m, True)
+        rows.append({"bearing_nm_per_rad": k, "k_over_pivot": k / pivot,
+                     "critical_rpm": f, "ratio": f / clamped,
+                     "loss_pct": 100.0 * (1.0 - f / clamped)})
+    return rows
+
+
+def stiffness_for_loss(nominal_m: float, length_m: float, loss_fraction: float,
+                       E_pa: float = 200.0e9) -> float:
+    """The bearing stiffness that costs a given fraction of the clamped whirl speed, N m/rad.
+
+    Inverts ``f/f0 = 1/sqrt(1 + 3EI/(kL))``: ``k = 3EI/L * r^2 / (1 - r^2)`` with ``r = 1 - loss``,
+    so a tenth of the speed costs ``0.2346`` of the pivot stiffness and half of it costs ``3``.
+    """
+    if not 0.0 < loss_fraction < 1.0:
+        raise ValueError("the loss is a fraction between 0 and 1")
+    inertia = math.pi * nominal_m ** 4 / 64.0
+    r = 1.0 - loss_fraction
+    return 3.0 * E_pa * inertia / length_m * r * r / (1.0 - r * r)
+
+
+def bearing_markdown(rows) -> str:
+    out = ["| End support (N m/rad) | over 3EI/L | Critical speed | of the clamped speed | lost |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.0f | %.2f | %.0f rpm | %.3f | %.1f%% |" % (
+            r["bearing_nm_per_rad"], r["k_over_pivot"], r["critical_rpm"], r["ratio"],
+            r["loss_pct"]))
+    return "\n".join(out)

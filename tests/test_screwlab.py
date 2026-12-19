@@ -158,6 +158,26 @@ check("the README states the drop a 0.2 kg nut costs",
       (100.0 * (1.0 - 1.0 / _nut_rows[3]["fixed_drop"]),
        100.0 * (1.0 - 1.0 / _nut_rows[3]["pinned_drop"])))
 
+# the end support: the ideal clamp is the stiff end of a curve, not a fact about a bearing
+_bear_rows = screw.bearing_stiffness_sweep()
+check("a rigid end support is the clamped speed the other tables use",
+      abs(screw.critical_speed_with_bearing_rpm(0.020, 0.5, 1.0e12)
+          - screw.critical_speed_rpm(0.020, 0.5, True)) < 1.0)
+check("a softer support is slower, monotonically",
+      all(a["critical_rpm"] < b["critical_rpm"] for a, b in zip(_bear_rows, _bear_rows[1:])),
+      [(r["bearing_nm_per_rad"], round(r["critical_rpm"])) for r in _bear_rows])
+check("the stiffness that costs a tenth of the speed is the one the formula inverts to",
+      abs(screw.critical_speed_with_bearing_rpm(
+          0.020, 0.5, screw.stiffness_for_loss(0.020, 0.5, 0.10))
+          / screw.critical_speed_rpm(0.020, 0.5, True) - 0.9) < 1e-9)
+check("3 EI / L halves the squared frequency, as the formula says",
+      abs((screw.critical_speed_with_bearing_rpm(0.020, 0.5, 3.0 * 200e9 * math.pi * 0.020 ** 4 / 64.0 / 0.5)
+           / screw.critical_speed_rpm(0.020, 0.5, True)) ** 2 - 0.5) < 1e-9)
+check("the README quotes the bearing-stiffness table it measured",
+      screw.bearing_markdown(_bear_rows) in _readme)
+check("the README states the stiffness that costs a tenth of the whirl speed",
+      "%.0f N m/rad" % screw.stiffness_for_loss(0.020, 0.5, 0.10) in _readme)
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 
