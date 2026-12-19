@@ -20,6 +20,10 @@ python3 bench.py                          # figures, tables, results/screw.json
 python3 tests/test_screwlab.py            # 39 checks
 ```
 
+The check that these are the numbers the current code produces: clone the repository, run the
+generator above, and require `git status` empty. Nothing here is cached, so that re-simulates
+every number rather than replaying a saved file.
+
 No dependencies beyond matplotlib, no data download, no hardware.
 
 ## The screw
