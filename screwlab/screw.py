@@ -206,6 +206,42 @@ CANTILEVER_BETA_L = 1.875104068711961
 CANTILEVER_SIGMA = 0.7340955137581894
 
 
+#: the friction coefficients the single-mu assumption is priced at. The Limits say one coefficient
+#: covers the whole thread; this is what that assumption is worth between a lubricated screw and a
+#: dry one.
+MU_VALUES = (0.05, 0.10, 0.15, 0.20, 0.25)
+
+
+def mu_sweep(nominal_m: float = 0.020, lead_m: float = 0.004, thrust_n: float = 5000.0,
+             mus=MU_VALUES, flank_deg: float = 0.0) -> list[dict]:
+    """What the single friction coefficient is worth, from a lubricated screw to a dry one.
+
+    Every table in this package is computed at one mu, and a real screw's varies with load, speed,
+    lubrication and position along the thread. The Limits said so and stopped there; this says what
+    it costs. Both torques and the efficiency are monotone in mu, and the self-locking threshold is
+    exactly ``mu = tan(lambda)``, so the last column is where a screw crosses from holding its load
+    to running away with it.
+    """
+    rows = []
+    for mu in mus:
+        up = raise_torque(thrust_n, nominal_m, lead_m, mu, flank_deg=flank_deg)
+        down = lower_torque(thrust_n, nominal_m, lead_m, mu, flank_deg=flank_deg)
+        eff = efficiency(nominal_m, lead_m, mu, thrust_n=thrust_n, flank_deg=flank_deg)
+        rows.append({"mu": mu, "raise_nm": up, "lower_nm": down, "efficiency": eff,
+                     "self_locking": bool(self_locking(nominal_m, lead_m, mu, flank_deg=flank_deg))})
+    return rows
+
+
+def mu_markdown(rows: list[dict]) -> str:
+    out = ["| friction | raise torque (N m) | lower torque (N m) | efficiency | self-locking |",
+           "| ---: | ---: | ---: | ---: | :--- |"]
+    for r in rows:
+        out.append("| %.2f | %.2f | %.2f | %.1f%% | %s |" % (
+            r["mu"], r["raise_nm"], r["lower_nm"], 100.0 * r["efficiency"],
+            "yes" if r["self_locking"] else "no"))
+    return "\n".join(out)
+
+
 def _mode_shape(xi: float, end_fixed: bool) -> float:
     """The first bending mode at ``xi`` = x/L, normalised to 1 at the antinode (xi = 1)."""
     if xi < 0.0 or xi > 1.0:

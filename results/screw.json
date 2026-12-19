@@ -169,5 +169,42 @@
   "steep_mu": 0.05
  },
  "friction_table": "| friction | torque to raise 5 kN | efficiency | holds itself |\n| ---: | ---: | ---: | --- |\n| 0.05 | 5.45 N m | 58% | no |\n| 0.10 | 7.74 N m | 41% | yes |\n| 0.15 | 10.04 N m | 32% | yes |\n| 0.20 | 12.36 N m | 26% | yes |\n| 0.30 | 17.04 N m | 19% | yes |",
- "length_table": "| screw length | critical speed, one fixed end | pinned both ends |\n| ---: | ---: | ---: |\n| 0.2 m | 237860 rpm | 59465 rpm |\n| 0.3 m | 105716 rpm | 26429 rpm |\n| 0.5 m | 38058 rpm | 9514 rpm |\n| 0.8 m | 14866 rpm | 3717 rpm |\n| 1.2 m | 6607 rpm | 1652 rpm |"
+ "length_table": "| screw length | critical speed, one fixed end | pinned both ends |\n| ---: | ---: | ---: |\n| 0.2 m | 237860 rpm | 59465 rpm |\n| 0.3 m | 105716 rpm | 26429 rpm |\n| 0.5 m | 38058 rpm | 9514 rpm |\n| 0.8 m | 14866 rpm | 3717 rpm |\n| 1.2 m | 6607 rpm | 1652 rpm |",
+ "mu_sweep": [
+  {
+   "mu": 0.05,
+   "raise_nm": 5.452382720986214,
+   "lower_nm": -0.9298103304993095,
+   "efficiency": 0.5837996018852755,
+   "self_locking": false
+  },
+  {
+   "mu": 0.1,
+   "raise_nm": 7.7378328326886265,
+   "lower_nm": 1.30765139666784,
+   "efficiency": 0.4113682643014519,
+   "self_locking": true
+  },
+  {
+   "mu": 0.15,
+   "raise_nm": 10.039622565711907,
+   "lower_nm": 3.529452484210753,
+   "efficiency": 0.31705363832192973,
+   "self_locking": true
+  },
+  {
+   "mu": 0.2,
+   "raise_nm": 12.357927776685205,
+   "lower_nm": 5.735756778721527,
+   "efficiency": 0.2575754543446374,
+   "self_locking": true
+  },
+  {
+   "mu": 0.25,
+   "raise_nm": 14.692926854887125,
+   "lower_nm": 7.926725849115316,
+   "efficiency": 0.21664157817400095,
+   "self_locking": true
+  }
+ ]
 }

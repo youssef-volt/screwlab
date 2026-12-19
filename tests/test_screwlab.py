@@ -186,3 +186,22 @@ if fails:
     print("%d failure(s): %s" % (len(fails), ", ".join(fails)))
     sys.exit(1)
 print("all %d checks passed" % ran[0])
+
+
+def test_the_single_friction_coefficient_is_priced():
+    """One mu covers the whole thread; the sweep says what that costs between lubricated and dry."""
+    rows = sc.mu_sweep()
+    assert [r["mu"] for r in rows] == [0.05, 0.10, 0.15, 0.20, 0.25]
+    # torque up and efficiency down, monotonically, all the way
+    for a, b in zip(rows, rows[1:]):
+        assert b["raise_nm"] > a["raise_nm"], (a["mu"], b["mu"])
+        assert b["efficiency"] < a["efficiency"], (a["mu"], b["mu"])
+    # the one place the answer changes kind: it back-drives below tan(lambda), holds above
+    assert rows[0]["lower_nm"] < 0.0 and not rows[0]["self_locking"]
+    assert rows[1]["self_locking"]
+    assert abs(math.tan(sc.lead_angle(0.020, 0.004)) - 0.071) < 0.002
+    # and the README has to carry the whole table
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    text = open(os.path.join(root, "README.md")).read()
+    for line in sc.mu_markdown(rows).splitlines():
+        assert line in text, line

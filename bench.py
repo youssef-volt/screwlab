@@ -166,7 +166,8 @@ def main():
     thread = thread_case()
     write_thread_figure(thread)
     rep = {"case": case, "lead_angle": sweep, "thread": thread,
-           "friction_table": friction_table(), "length_table": length_table()}
+           "friction_table": friction_table(), "length_table": length_table(),
+           "mu_sweep": screw.mu_sweep()}
     with open(os.path.join(RES, "screw.json"), "w") as fh:
         json.dump(rep, fh, indent=1)
     print(lead_angle_table(sweep))
@@ -176,6 +177,8 @@ def main():
     print(length_table())
     print()
     print(thread_markdown(thread))
+    print()
+    print(screw.mu_markdown(rep["mu_sweep"]))
     print()
     print("case:", {k: (round(v, 4) if isinstance(v, float) else v) for k, v in case.items()})
     return rep

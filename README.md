@@ -235,6 +235,25 @@ is one rotational spring at the root, which is the simplest thing that is not th
 catalogue number is quoted here because this repository has none, and inventing one would be the
 mistake the table is meant to prevent.
 
+Every table above is computed at one friction coefficient, and a real screw's varies with load,
+speed, lubrication and where along the thread you look. `mu_sweep` prices that:
+
+```
+| friction | raise torque (N m) | lower torque (N m) | efficiency | self-locking |
+| ---: | ---: | ---: | ---: | :--- |
+| 0.05 | 5.45 | -0.93 | 58.4% | no |
+| 0.10 | 7.74 | 1.31 | 41.1% | yes |
+| 0.15 | 10.04 | 3.53 | 31.7% | yes |
+| 0.20 | 12.36 | 5.74 | 25.8% | yes |
+| 0.25 | 14.69 | 7.93 | 21.7% | yes |
+```
+
+The torque a motor has to supply doubles between a lubricated screw and a dry one - 5.45 N m
+against 14.69 N m on the same 5 kN - and the efficiency falls from 58.4% to 21.7% over the same
+range. The self-locking column is where the answer changes kind rather than degree: at 0.05 the
+screw back-drives, the lowering torque is negative and the load runs the screw, and from 0.10 it
+holds, which is `mu = tan(lambda) = 0.071` at this lead angle.
+
 ## Limits
 
 - **A model, not a part.** Nothing was measured and no screw was run. The thread is a square thread
@@ -246,7 +265,10 @@ mistake the table is meant to prevent.
   radius, 0.10 costs 6.00 N m on a 10.04 N m raise and takes the efficiency from 31.7 to 19.8 percent,
   and it can turn a back-driving screw into a holding one. The tables above have no collar in them.
 - **One friction coefficient for the whole thread**, though a real screw's varies with load, speed,
-  lubrication and where along the thread you look.
+  lubrication and where along the thread you look. The section above prices it: from a lubricated
+  0.05 to a dry 0.25 the raise torque goes 5.45 to 14.69 N m and the efficiency 58.4% to 21.7%, and
+  the self-locking boundary falls between the two, at `mu = tan(lambda) = 0.071` - so the one number
+  this package holds fixed is worth a factor of 2.7 in the torque a motor has to supply.
 - **The critical speed is the shaft's first bending mode, with the nut's mass on it.** The bearings'
   stiffness is priced now (`critical_speed_with_bearing_rpm`, the section above): the ideal clamp is
   the infinite-stiffness end of a curve, and on this screw a support of 40179 N m/rad costs a tenth
