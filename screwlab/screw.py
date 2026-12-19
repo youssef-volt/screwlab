@@ -6,8 +6,16 @@ torque to raise a load, the efficiency of the conversion, whether the load runs 
 when the motor lets go, and the speed at which the screw itself starts to whirl.
 
 Every number here is a model. The friction coefficient is a parameter rather than a measured value,
-the thread is treated as a square thread with the flank angle ignored, and nothing here was run on a
-real screw.
+and nothing here was run on a real screw. The thread starts as a square thread with the flank angle
+ignored and no collar, which is the model every published number uses; both omissions are switches
+now, and `bench.thread_case` prices them:
+
+* ``flank_deg`` is the thread's flank half-angle. A real trapezoidal thread puts the normal force on
+  a surface tilted by that angle, so the friction the thread sees is ``mu / cos(flank)`` - fifteen
+  degrees is 3.5% more friction than the square thread this repository assumes.
+* ``collar_mu`` and ``collar_radius_m`` are the thrust bearing under the nut, which is where a real
+  screw loses much of its torque: it adds ``mu_c F r_c`` to the torque needed to raise the load and
+  subtracts the same from the torque needed to lower it, so it costs efficiency and buys holding.
 """
 import math
 
@@ -28,39 +36,104 @@ def lead_angle(nominal_m: float, lead_m: float) -> float:
     return math.atan(lead_m / (math.pi * dm))
 
 
-def raise_torque(thrust_n: float, nominal_m: float, lead_m: float, mu: float) -> float:
+def raise_torque(thrust_n: float, nominal_m: float, lead_m: float, mu: float,
+                 flank_deg: float = 0.0, collar_mu: float = 0.0,
+                 collar_radius_m: float = 0.0) -> float:
     """Torque to raise ``thrust_n`` against the load, N m, for a square thread.
 
     ``T = F d_m / 2 * (l + pi mu d_m) / (pi d_m - mu l)``, which is the inclined plane's force balance
     with the collar friction left out.
     """
     dm = mean_diameter(nominal_m, lead_m)
-    num = lead_m + math.pi * mu * dm
-    den = math.pi * dm - mu * lead_m
+    m = mu_effective(mu, flank_deg)
+    num = lead_m + math.pi * m * dm
+    den = math.pi * dm - m * lead_m
     if den <= 0.0:
         raise ValueError("friction too high for this thread: the plane locks")
-    return thrust_n * dm / 2.0 * num / den
+    return thrust_n * dm / 2.0 * num / den + collar_torque(thrust_n, collar_mu, collar_radius_m)
 
 
-def lower_torque(thrust_n: float, nominal_m: float, lead_m: float, mu: float) -> float:
-    """Torque to hold the load as it descends, N m. Negative means the screw holds itself."""
+def lower_torque(thrust_n: float, nominal_m: float, lead_m: float, mu: float,
+                 flank_deg: float = 0.0, collar_mu: float = 0.0,
+                 collar_radius_m: float = 0.0) -> float:
+    """Torque the motor must supply to lower the load, N m.
+
+    Positive means the friction wins and the load has to be driven down, which is what self-locking
+    means; negative means the load overhauls the screw and the motor has to brake it. This docstring
+    said the opposite until 19 December - "negative means the screw holds itself" - which is the
+    reverse of what the formula returns and of what ``self_locking`` tests, and the two could not both
+    have been right.
+
+    The collar adds to the friction rather than subtracting from it: the load's own drive has to
+    overcome the thread *and* the thrust bearing, so a collar makes a screw hold better and a
+    back-driving screw less back-driving.
+    """
     dm = mean_diameter(nominal_m, lead_m)
-    num = math.pi * mu * dm - lead_m
-    den = math.pi * dm + mu * lead_m
-    return thrust_n * dm / 2.0 * num / den
+    m = mu_effective(mu, flank_deg)
+    num = math.pi * m * dm - lead_m
+    den = math.pi * dm + m * lead_m
+    return (thrust_n * dm / 2.0 * num / den
+            + collar_torque(thrust_n, collar_mu, collar_radius_m))
 
 
-def efficiency(nominal_m: float, lead_m: float, mu: float) -> float:
-    """Fraction of the input work that comes out as thrust work, ``F l / (2 pi T)``."""
+def mu_effective(mu: float, flank_deg: float = 0.0) -> float:
+    """The friction the thread actually sees, ``mu / cos(flank)``.
+
+    A square thread's load sits on a face normal to the axis. A trapezoidal thread's sits on a face
+    tilted by the flank half-angle, so the normal force is larger for the same thrust and the friction
+    with it. Fifteen degrees - the ordinary metric trapezoid - is ``1 / cos(15)`` = 1.035, three and a
+    half percent more friction than the square thread every other number here assumes.
+    """
+    c = math.cos(math.radians(flank_deg))
+    if c <= 0.0:
+        raise ValueError("flank angle must be under 90 degrees")
+    return mu / c
+
+
+def collar_torque(thrust_n: float, collar_mu: float = 0.0, collar_radius_m: float = 0.0) -> float:
+    """Torque the thrust bearing takes, N m: ``mu_c F r_c``.
+
+    The nut pushes the load through a collar, and the collar's own friction is a plain
+    ``mu F r`` couple that does not depend on the thread at all. It adds to the raising torque and
+    subtracts from the lowering one, which is why a collar both costs efficiency and helps a screw
+    hold.
+    """
+    return collar_mu * thrust_n * collar_radius_m
+
+
+def efficiency(nominal_m: float, lead_m: float, mu: float, thrust_n: float = 1.0,
+               flank_deg: float = 0.0, collar_mu: float = 0.0,
+               collar_radius_m: float = 0.0) -> float:
+    """Fraction of the input work that comes out as thrust work, ``F l / (2 pi T)``.
+
+    With no collar and a square thread this reduces to ``tan(lam) / tan(lam + phi)``, which is the
+    closed form the published table quotes. A collar is not a thread loss, so it does not enter that
+    ratio; it enters the torque, and the efficiency is the work the load gets over the work the motor
+    puts in, collar included.
+    """
+    if collar_mu > 0.0 and collar_radius_m > 0.0:
+        t = raise_torque(thrust_n, nominal_m, lead_m, mu, flank_deg, collar_mu, collar_radius_m)
+        return thrust_n * lead_m / (2.0 * math.pi * t)
     dm = mean_diameter(nominal_m, lead_m)
     lam = math.atan(lead_m / (math.pi * dm))
-    phi = math.atan(mu)
+    phi = math.atan(mu_effective(mu, flank_deg))
     return math.tan(lam) / math.tan(lam + phi)
 
 
-def self_locking(nominal_m: float, lead_m: float, mu: float) -> bool:
-    """Whether the load holds without a brake: the thread locks when ``mu >= tan(lambda)``."""
-    return mu >= math.tan(lead_angle(nominal_m, lead_m))
+def self_locking(nominal_m: float, lead_m: float, mu: float, flank_deg: float = 0.0,
+                 collar_mu: float = 0.0, collar_radius_m: float = 0.0,
+                 thrust_n: float = 1.0) -> bool:
+    """Whether the load holds without a brake.
+
+    For a bare square thread the test is ``mu >= tan(lambda)``. With a collar it is the same test on
+    the torques: positive ``lower_torque`` means the motor must drive the load down, so a collar, which
+    adds friction the load has to overcome, makes a marginally back-drivable screw hold. That is the
+    one place in this package where an omission changes a verdict rather than a number.
+    """
+    if collar_mu > 0.0 and collar_radius_m > 0.0:
+        return lower_torque(thrust_n, nominal_m, lead_m, mu, flank_deg, collar_mu,
+                            collar_radius_m) >= 0.0
+    return mu_effective(mu, flank_deg) >= math.tan(lead_angle(nominal_m, lead_m))
 
 
 def critical_speed_rpm(nominal_m: float, length_m: float, end_fixed: bool = True,

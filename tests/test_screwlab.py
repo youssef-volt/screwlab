@@ -95,6 +95,37 @@ check("the README quotes the lead-angle table in full",
       bench.lead_angle_table(screw.lead_angle_sweep()) in _readme)
 check("the README quotes the friction table in full", bench.friction_table() in _readme)
 check("the README quotes the length table in full", bench.length_table() in _readme)
+# ---- the flank angle and the collar, the two thread omissions ----
+check("a trapezoidal flank raises the friction by 1/cos(flank)",
+      abs(screw.mu_effective(0.15, 15.0) - 0.15 / math.cos(math.radians(15.0))) < 1e-12
+      and screw.mu_effective(0.15, 15.0) > 0.15
+      and abs(screw.mu_effective(0.15, 0.0) - 0.15) < 1e-12)
+_c = 0.012
+check("the collar adds exactly mu_c F r_c to both torques",
+      abs((screw.raise_torque(5000.0, 0.020, 0.004, 0.15, 0.0, 0.10, _c)
+           - screw.raise_torque(5000.0, 0.020, 0.004, 0.15)) - 0.10 * 5000.0 * _c) < 1e-9
+      and abs((screw.lower_torque(5000.0, 0.020, 0.004, 0.15, 0.0, 0.10, _c)
+               - screw.lower_torque(5000.0, 0.020, 0.004, 0.15)) - 0.10 * 5000.0 * _c) < 1e-9)
+check("the published case is unchanged by the new switches",
+      abs(screw.case()["raise_torque_nm"] - 10.0396) < 1e-4
+      and abs(screw.case()["efficiency"] - 0.3171) < 1e-4)
+_bad = [(mu, screw.self_locking(0.020, 0.004, mu), screw.lower_torque(5000.0, 0.020, 0.004, mu))
+        for mu in (0.02, 0.05, 0.07, 0.08, 0.15, 0.30)
+        if screw.self_locking(0.020, 0.004, mu)
+        != (screw.lower_torque(5000.0, 0.020, 0.004, mu) >= 0.0)]
+check("self-locking agrees with the sign of the lowering torque, which the docstring now states",
+      not _bad, _bad)
+check("a collar turns a back-driving screw into a holding one",
+      (screw.lower_torque(5000.0, 0.020, 0.008, 0.05) < 0.0
+       and not screw.self_locking(0.020, 0.008, 0.05)
+       and screw.lower_torque(5000.0, 0.020, 0.008, 0.05, 0.0, 0.15, _c) > 0.0
+       and screw.self_locking(0.020, 0.008, 0.05, 0.0, 0.15, _c, 5000.0)))
+check("the README quotes the flank and collar table in full",
+      bench.thread_markdown(bench.thread_case()) in _readme)
+check("and the efficiency falls as either omission comes in",
+      all(a["efficiency"] > b["efficiency"]
+          for a, b in zip(bench.thread_case()["rows"], bench.thread_case()["rows"][1:3])))
+
 # the count includes this check, which has not been counted yet when its condition is evaluated
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)

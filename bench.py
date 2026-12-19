@@ -84,12 +84,88 @@ def length_table(nominal_m=0.020, lengths=(0.2, 0.3, 0.5, 0.8, 1.2)):
     return "\n".join(lines)
 
 
+THREAD_START = "<!-- thread:start -->"
+THREAD_END = "<!-- thread:end -->"
+
+
+def write_thread_figure(thread):
+    """Efficiency against collar friction, one line per flank angle."""
+    fig, ax = plt.subplots(figsize=(7.2, 4.2), dpi=140)
+    for flank in sorted({r["flank_deg"] for r in thread["rows"]}):
+        mine = [r for r in thread["rows"] if r["flank_deg"] == flank]
+        ax.plot([r["collar_mu"] for r in mine], [100.0 * r["efficiency"] for r in mine],
+                "o-", label="%s flank" % ("square" if flank == 0 else "%.0f deg" % flank))
+    ax.set_xlabel("collar friction coefficient")
+    ax.set_ylabel("efficiency, thread and collar (%)")
+    ax.set_title("Where a lead screw's efficiency actually goes: the collar, not the flank")
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=9)
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG, "collar.png"))
+    plt.close(fig)
+
+
+def thread_case(nominal_m=0.020, lead_m=0.004, mu=0.15, thrust_n=5000.0,
+                collar_radius_m=0.012, flanks=(0.0, 15.0, 30.0), collar_mus=(0.0, 0.10, 0.20),
+                steep_lead_m=0.008, steep_mu=0.05):
+    """What the two thread omissions cost: the flank angle and the collar.
+
+    Every row is the same 20 mm screw at 5 kN. The flank angle is the thread's own geometry - zero is
+    the square thread the rest of the package assumes, fifteen is an ordinary metric trapezoid, thirty
+    is a stub Acme - and the collar is the thrust bearing, at a 12 mm mean radius, which is where a
+    real screw loses much of its torque.
+
+    The last block is the case where an omission changes a verdict rather than a number: a steep-lead
+    screw that back-drives on its thread alone and holds once the collar is in.
+    """
+    rows = []
+    for flank in flanks:
+        for cmu in collar_mus:
+            rows.append({
+                "flank_deg": flank, "collar_mu": cmu, "collar_radius_m": collar_radius_m,
+                "raise_torque_nm": screw.raise_torque(thrust_n, nominal_m, lead_m, mu, flank, cmu,
+                                                      collar_radius_m),
+                "lower_torque_nm": screw.lower_torque(thrust_n, nominal_m, lead_m, mu, flank, cmu,
+                                                      collar_radius_m),
+                "efficiency": screw.efficiency(nominal_m, lead_m, mu, thrust_n, flank, cmu,
+                                               collar_radius_m),
+                "self_locking": screw.self_locking(nominal_m, lead_m, mu, flank, cmu,
+                                                   collar_radius_m, thrust_n),
+            })
+    steep = {}
+    for cmu in (0.0, 0.15):
+        steep["%.2f" % cmu] = {
+            "lower_torque_nm": screw.lower_torque(thrust_n, nominal_m, steep_lead_m, steep_mu,
+                                                  0.0, cmu, collar_radius_m),
+            "self_locking": screw.self_locking(nominal_m, steep_lead_m, steep_mu, 0.0, cmu,
+                                               collar_radius_m, thrust_n),
+        }
+    return {"rows": rows, "steep": steep, "thrust_n": thrust_n, "mu": mu,
+            "collar_radius_m": collar_radius_m, "nominal_m": nominal_m, "lead_m": lead_m,
+            "steep_lead_m": steep_lead_m, "steep_mu": steep_mu}
+
+
+def thread_markdown(rep):
+    lines = [THREAD_START,
+             "| flank angle | collar friction | torque to raise 5 kN | torque to lower | efficiency"
+             " | holds itself |",
+             "| ---: | ---: | ---: | ---: | ---: | --- |"]
+    for r in rep["rows"]:
+        lines.append("| %.0f deg | %.2f | %.2f N m | %+.2f N m | %.1f%% | %s |" % (
+            r["flank_deg"], r["collar_mu"], r["raise_torque_nm"], r["lower_torque_nm"],
+            100.0 * r["efficiency"], "yes" if r["self_locking"] else "no"))
+    lines.append(THREAD_END)
+    return "\n".join(lines)
+
+
 def main():
     os.makedirs(RES, exist_ok=True)
     sweep = screw.lead_angle_sweep()
     case = screw.case()
     write_figures(sweep)
-    rep = {"case": case, "lead_angle": sweep,
+    thread = thread_case()
+    write_thread_figure(thread)
+    rep = {"case": case, "lead_angle": sweep, "thread": thread,
            "friction_table": friction_table(), "length_table": length_table()}
     with open(os.path.join(RES, "screw.json"), "w") as fh:
         json.dump(rep, fh, indent=1)
@@ -98,6 +174,8 @@ def main():
     print(friction_table())
     print()
     print(length_table())
+    print()
+    print(thread_markdown(thread))
     print()
     print("case:", {k: (round(v, 4) if isinstance(v, float) else v) for k, v in case.items()})
     return rep

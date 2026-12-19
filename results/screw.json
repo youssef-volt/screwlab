@@ -66,6 +66,108 @@
    "self_locking": false
   }
  ],
+ "thread": {
+  "rows": [
+   {
+    "flank_deg": 0.0,
+    "collar_mu": 0.0,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 10.039622565711907,
+    "lower_torque_nm": 3.529452484210753,
+    "efficiency": 0.31705363832192973,
+    "self_locking": true
+   },
+   {
+    "flank_deg": 0.0,
+    "collar_mu": 0.1,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 16.03962256571191,
+    "lower_torque_nm": 9.529452484210752,
+    "efficiency": 0.19845222970785206,
+    "self_locking": true
+   },
+   {
+    "flank_deg": 0.0,
+    "collar_mu": 0.2,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 22.03962256571191,
+    "lower_torque_nm": 15.529452484210752,
+    "efficiency": 0.14442619660783146,
+    "self_locking": true
+   },
+   {
+    "flank_deg": 15.0,
+    "collar_mu": 0.0,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 10.284180913748585,
+    "lower_torque_nm": 3.763672834623433,
+    "efficiency": 0.30951408658929036,
+    "self_locking": true
+   },
+   {
+    "flank_deg": 15.0,
+    "collar_mu": 0.1,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 16.284180913748585,
+    "lower_torque_nm": 9.763672834623433,
+    "efficiency": 0.1954718434226216,
+    "self_locking": true
+   },
+   {
+    "flank_deg": 15.0,
+    "collar_mu": 0.2,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 22.284180913748585,
+    "lower_torque_nm": 15.763672834623433,
+    "efficiency": 0.14284118739468868,
+    "self_locking": true
+   },
+   {
+    "flank_deg": 30.0,
+    "collar_mu": 0.0,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 11.113487198597568,
+    "lower_torque_nm": 4.555319126394292,
+    "efficiency": 0.2864176477604247,
+    "self_locking": true
+   },
+   {
+    "flank_deg": 30.0,
+    "collar_mu": 0.1,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 17.113487198597568,
+    "lower_torque_nm": 10.555319126394291,
+    "efficiency": 0.1859994298589687,
+    "self_locking": true
+   },
+   {
+    "flank_deg": 30.0,
+    "collar_mu": 0.2,
+    "collar_radius_m": 0.012,
+    "raise_torque_nm": 23.113487198597568,
+    "lower_torque_nm": 16.55531912639429,
+    "efficiency": 0.13771608042039818,
+    "self_locking": true
+   }
+  ],
+  "steep": {
+   "0.00": {
+    "lower_torque_nm": -4.331726935976565,
+    "self_locking": false
+   },
+   "0.15": {
+    "lower_torque_nm": 4.668273064023435,
+    "self_locking": true
+   }
+  },
+  "thrust_n": 5000.0,
+  "mu": 0.15,
+  "collar_radius_m": 0.012,
+  "nominal_m": 0.02,
+  "lead_m": 0.004,
+  "steep_lead_m": 0.008,
+  "steep_mu": 0.05
+ },
  "friction_table": "| friction | torque to raise 5 kN | efficiency | holds itself |\n| ---: | ---: | ---: | --- |\n| 0.05 | 5.45 N m | 58% | no |\n| 0.10 | 7.74 N m | 41% | yes |\n| 0.15 | 10.04 N m | 32% | yes |\n| 0.20 | 12.36 N m | 26% | yes |\n| 0.30 | 17.04 N m | 19% | yes |",
  "length_table": "| screw length | critical speed, one fixed end | pinned both ends |\n| ---: | ---: | ---: |\n| 0.2 m | 237860 rpm | 59465 rpm |\n| 0.3 m | 105716 rpm | 26429 rpm |\n| 0.5 m | 38058 rpm | 9514 rpm |\n| 0.8 m | 14866 rpm | 3717 rpm |\n| 1.2 m | 6607 rpm | 1652 rpm |"
 }
