@@ -136,6 +136,76 @@ def self_locking(nominal_m: float, lead_m: float, mu: float, flank_deg: float = 
     return mu_effective(mu, flank_deg) >= math.tan(lead_angle(nominal_m, lead_m))
 
 
+def shaft_inertia(nominal_m: float) -> float:
+    """Second moment of area of the screw's minor-ish diameter, m^4, taken as a solid rod."""
+    r = 0.5 * nominal_m
+    return math.pi * r ** 4 / 4.0
+
+
+def sag_deflection(nominal_m: float = 0.020, length_m: float = 1.0, end_fixed: bool = False,
+                   nut_mass_kg: float = 0.0, lateral_n: float = 0.0,
+                   E_pa: float = 200.0e9, density: float = 7850.0) -> dict:
+    """How far a horizontal screw droops under its own weight and a side load at mid-span, m.
+
+    The Limits name the missing item: "what is still missing is a lateral load". A screw mounted
+    horizontally carries one whether or not a part pushes on it - its own weight is a distributed
+    lateral load - and the deflection is what decides whether the nut runs true or the screw rubs.
+
+    Two closed forms, both standard: a uniformly loaded span sags ``5 w L^4 / (384 E I)`` simply
+    supported and ``w L^4 / (384 E I)`` with both ends fixed, and a point load at mid-span adds
+    ``P L^3 / (48 E I)`` and ``P L^3 / (192 E I)`` respectively. The point load is the nut's weight
+    plus whatever side force the caller supplies, both taken at the worst place.
+    """
+    if length_m <= 0.0 or nominal_m <= 0.0:
+        raise ValueError("the screw needs a length and a diameter")
+    I = shaft_inertia(nominal_m)
+    area = math.pi * (0.5 * nominal_m) ** 2
+    w = density * area * 9.80665
+    L = length_m
+    if end_fixed:
+        own = w * L ** 4 / (384.0 * E_pa * I)
+        point = (nut_mass_kg * 9.80665 + lateral_n) * L ** 3 / (192.0 * E_pa * I)
+    else:
+        own = 5.0 * w * L ** 4 / (384.0 * E_pa * I)
+        point = (nut_mass_kg * 9.80665 + lateral_n) * L ** 3 / (48.0 * E_pa * I)
+    return {"own_weight_m": own, "point_load_m": point, "total_m": own + point,
+            "span_over_diameter": L / nominal_m, "inertia_m4": I}
+
+
+def sag_sweep(nominal_m=0.020, spans_m=(0.3, 0.5, 1.0, 1.5), nut_mass_kg=0.2,
+              lateral_n=0.0, end_fixed=False):
+    """Sag against span for the screw this package's tables use."""
+    rows = []
+    for L in spans_m:
+        r = sag_deflection(nominal_m, L, end_fixed, nut_mass_kg, lateral_n)
+        rows.append({"length_m": L, "own_mm": 1000.0 * r["own_weight_m"],
+                     "point_mm": 1000.0 * r["point_load_m"],
+                     "total_mm": 1000.0 * r["total_m"],
+                     "span_over_diameter": r["span_over_diameter"]})
+    return rows
+
+
+def sag_markdown(rows: list[dict]) -> str:
+    import textwrap
+    out = ["| span | span / diameter | own weight | nut at mid-span | total |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f m | %.0f | %.3f mm | %.3f mm | %.3f mm |" % (
+            r["length_m"], r["span_over_diameter"], r["own_mm"], r["point_mm"], r["total_mm"]))
+    out.append("")
+    last = rows[-1]
+    out.append(textwrap.fill(
+        "A %.2f m span of %.0f mm screw droops %.3f mm under its own weight with a 0.2 kg nut at "
+        "mid-span, and the two terms are not the same size: the screw's own weight is %.0f%% of it. "
+        "The sag goes as the fourth power of the span, so the number that matters is not the sag at "
+        "one length but where it stops being acceptable - at %.0f diameters the droop is %.2f mm, "
+        "which is already a nut alignment problem on a screw whose lead is a few millimetres."
+        % (last["length_m"], 1000.0 * 0.020, last["total_mm"],
+           100.0 * last["own_mm"] / last["total_mm"] if last["total_mm"] else 0.0,
+           last["span_over_diameter"], last["total_mm"]), width=92))
+    return "\n".join(out)
+
+
 def critical_speed_rpm(nominal_m: float, length_m: float, end_fixed: bool = True,
                        E_pa: float = 200.0e9, density: float = 7850.0) -> float:
     """The speed at which the screw whirls, from the shaft's own first bending mode, in rpm.

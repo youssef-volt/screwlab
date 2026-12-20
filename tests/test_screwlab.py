@@ -197,6 +197,25 @@ check("the README quotes the nut inertia table",
       "| 20 mm | 4.00e-05 kg m2 | 29456 rpm | -0.03% |" in _readme_nut
       and "| 50 mm | 2.50e-04 kg m2 | 29409 rpm | -0.19% |" in _readme_nut)
 
+# --- the lateral load: a horizontal screw sags under its own weight ----------------------
+import math as _math
+_I = _math.pi * 0.01 ** 4 / 4.0
+_w = 7850.0 * _math.pi * 0.01 ** 2 * 9.80665
+_own = screw.sag_deflection(0.020, 1.0, end_fixed=False, nut_mass_kg=0.0, lateral_n=0.0)
+check("the sag matches 5 w L^4 / (384 E I) it is written from",
+      abs(_own["own_weight_m"] - 5.0 * _w * 1.0 ** 4 / (384.0 * 200e9 * _I)) < 1e-12, _own)
+_fixed = screw.sag_deflection(0.020, 1.0, end_fixed=True, nut_mass_kg=0.0, lateral_n=0.0)
+check("fixing both ends takes more than three quarters of it out",
+      _fixed["own_weight_m"] < _own["own_weight_m"] / 4.0, (_fixed, _own))
+_short = screw.sag_deflection(0.020, 0.5)["own_weight_m"]
+check("the sag goes as the fourth power of the span",
+      abs(_own["own_weight_m"] / _short - 16.0) < 0.01, (_short, _own["own_weight_m"]))
+_sag = screw.sag_sweep()
+check("the screw bends under its own weight and not the nut",
+      all(r["own_mm"] > 1.5 * r["point_mm"] for r in _sag), _sag)
+check("the README quotes the whole sag table",
+      all(line in _readme for line in screw.sag_markdown(_sag).splitlines() if line.startswith("|")))
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 
