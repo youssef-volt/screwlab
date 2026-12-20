@@ -259,9 +259,24 @@ def _mode_shape(xi: float, end_fixed: bool) -> float:
 MODE_MASS_FRACTION = {True: 0.2427, False: 0.5}
 
 
+def _mode_shape_slope(xi: float, end_fixed: bool, h: float = 1e-4) -> float:
+    """d(phi)/d(xi), by a central difference: the mode is analytic but this keeps one formula."""
+    lo = max(0.0, xi - h)
+    hi = min(1.0, xi + h)
+    return (_mode_shape(hi, end_fixed) - _mode_shape(lo, end_fixed)) / (hi - lo)
+
+
+def nut_inertia_kgm2(mass_kg: float, radius_m: float) -> float:
+    """A nut treated as a disc about its own axis: ``m r^2 / 2``. Assumed, like everything here."""
+    if mass_kg < 0.0 or radius_m < 0.0:
+        raise ValueError("a nut has a mass and a radius, not negative ones")
+    return 0.5 * mass_kg * radius_m * radius_m
+
+
 def critical_speed_with_nut_rpm(nominal_m: float, length_m: float, nut_mass_kg: float,
                                 nut_position_m: float | None = None, end_fixed: bool = True,
-                                E_pa: float = 200.0e9, density: float = 7850.0) -> float:
+                                E_pa: float = 200.0e9, density: float = 7850.0,
+                                nut_inertia: float = 0.0) -> float:
     """The whirl speed with the nut's mass carried on the shaft, in rpm.
 
     The bare shaft's whirl speed is its own first bending mode, and the nut is a point mass at the
@@ -289,7 +304,11 @@ def critical_speed_with_nut_rpm(nominal_m: float, length_m: float, nut_mass_kg: 
     m_eq = MODE_MASS_FRACTION[bool(end_fixed)] * shaft_mass
     xi = 1.0 if nut_position_m is None else nut_position_m / length_m
     phi = _mode_shape(xi, end_fixed)
-    return bare / math.sqrt(1.0 + nut_mass_kg * phi * phi / m_eq)
+    # the nut's rotary inertia enters Rayleigh's quotient as I (dphi/dx)^2, and dphi/dx is the slope
+    # in xi divided by the span, so the term it adds to the generalised mass is I (phi'/L)^2
+    slope = _mode_shape_slope(xi, end_fixed) / length_m
+    rot = nut_inertia * slope * slope
+    return bare / math.sqrt(1.0 + (nut_mass_kg * phi * phi + rot) / m_eq)
 
 
 def nut_mass_sweep(nominal_m: float = 0.020, length_m: float = 0.5,

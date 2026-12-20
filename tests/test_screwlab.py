@@ -178,6 +178,25 @@ check("the README quotes the bearing-stiffness table it measured",
 check("the README states the stiffness that costs a tenth of the whirl speed",
       "%.0f N m/rad" % screw.stiffness_for_loss(0.020, 0.5, 0.10) in _readme)
 
+# the nut's rotary inertia, which the point-mass model does not have
+_I20 = screw.nut_inertia_kgm2(0.2, 0.020)
+check("a disc's inertia is m r^2 / 2", abs(_I20 - 0.5 * 0.2 * 0.02 ** 2) < 1e-12, _I20)
+_f_point = screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.2, end_fixed=True)
+_f_disc = screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.2, end_fixed=True, nut_inertia=_I20)
+check("zero inertia reproduces the point-mass speed exactly", abs(
+    screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.2, end_fixed=True, nut_inertia=0.0) - _f_point) < 1e-12)
+check("rotary inertia can only lower the whirl speed", _f_disc < _f_point, (_f_disc, _f_point))
+check("and at a plausible nut radius it is worth less than a tenth of a percent",
+      100.0 * (_f_point - _f_disc) / _f_point < 0.1, 100.0 * (_f_point - _f_disc) / _f_point)
+check("the mass is worth far more than the inertia",
+      (screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.0) - _f_point)
+      > 50.0 * (_f_point - _f_disc))
+_readme_nut = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                "README.md")).read()
+check("the README quotes the nut inertia table",
+      "| 20 mm | 4.00e-05 kg m2 | 29456 rpm | -0.03% |" in _readme_nut
+      and "| 50 mm | 2.50e-04 kg m2 | 29409 rpm | -0.19% |" in _readme_nut)
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 
