@@ -556,3 +556,82 @@ def gearbox_markdown(rows) -> str:
             r["gear_efficiency"], r["thread_efficiency_pct"], r["system_efficiency_pct"], bound,
             r["thread_self_locking_mu"]))
     return "\n".join(out)
+
+def back_drive_boundary_mu_with_loss(nominal_m: float, lead_m: float, thrust_n: float,
+                                     gear_efficiency: float = 0.9,
+                                     loss_torque_nm: float = 0.0,
+                                     flank_deg: float = 0.0) -> float | None:
+    """The friction coefficient at which a reducer with a loss torque stops being overhauled.
+
+    ``back_drive_boundary_mu`` asks when the *product* of the efficiencies falls below a half, which
+    is one number per reducer. A reducer's loss is not a fraction of the power, though: it is mostly a
+    torque - seal drag, preload, churning - that does not care how hard the screw is working. Written
+    that way the test is a torque balance. The load delivers ``-lower_torque`` at the screw; through a
+    reducer of efficiency ``eta_g`` the motor shaft sees ``-lower_torque * eta_g - T_loss``, and the
+    system back-drives when that is positive. Dividing by the load leaves a boundary that moves with
+    the thrust: heavy loads overhaul almost any thread, light ones are held by the loss alone.
+
+    Returns the boundary ``mu``, or ``None`` when the loss holds the screw at every friction
+    coefficient - which is what a light enough load does to any reducer with a loss torque in it.
+    """
+    if not 0.0 < gear_efficiency <= 1.0:
+        raise ValueError("a gearbox efficiency is in (0, 1]")
+    if loss_torque_nm < 0.0:
+        raise ValueError("a loss torque is not negative")
+
+    def overhauls(mu: float) -> bool:
+        return -lower_torque(thrust_n, nominal_m, lead_m, mu, flank_deg) * gear_efficiency \
+            - loss_torque_nm > 0.0
+
+    if not overhauls(0.0):
+        return None
+    if overhauls(1.0):
+        return 1.0
+    lo, hi = 0.0, 1.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if overhauls(mid):
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def loss_gearbox_sweep(nominal_m: float = 0.020, lead_m: float = 0.004,
+                       thrusts_n=(100.0, 250.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0),
+                       loss_torques_nm=(0.0, 0.25, 0.5, 1.0), gear_efficiency: float = 0.9,
+                       flank_deg: float = 0.0) -> list[dict]:
+    """The back-driving boundary against the load, for a reducer whose loss is a torque.
+
+    The zero-loss column is the control: with no loss torque the balance is the thread's own, so it
+    must read the thread's own boundary at every thrust, and it does. Every other column moves with
+    the load, which is the point - a one-number boundary is what a reducer with a loss torque does not
+    have.
+    """
+    rows = []
+    for thrust in thrusts_n:
+        cells = []
+        for loss in loss_torques_nm:
+            mu = back_drive_boundary_mu_with_loss(nominal_m, lead_m, thrust, gear_efficiency, loss,
+                                                  flank_deg)
+            cells.append({"loss_torque_nm": loss, "mu_boundary": mu,
+                          "holds_everywhere": mu is None})
+        rows.append({"thrust_n": thrust, "cells": cells})
+    return rows
+
+
+def loss_gearbox_markdown(rows, loss_torques_nm=(0.0, 0.25, 0.5, 1.0)) -> str:
+    out = ["| thrust (N) | " + " | ".join("loss %.2f N m" % l for l in loss_torques_nm) + " |",
+           "| ---: |" + " ---: |" * len(loss_torques_nm)]
+    for r in rows:
+        cells = []
+        for c in r["cells"]:
+            if c["holds_everywhere"]:
+                cells.append("never back-drives")
+            elif c["mu_boundary"] >= 1.0:
+                cells.append("> 1")
+            else:
+                cells.append("%.4f" % c["mu_boundary"])
+        out.append("| %.0f | %s |" % (r["thrust_n"], " | ".join(cells)))
+    return "\n".join(out)
+

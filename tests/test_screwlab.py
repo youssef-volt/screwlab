@@ -231,6 +231,24 @@ check("the screw bends under its own weight and not the nut",
 check("the README quotes the whole sag table",
       all(line in _readme for line in screw.sag_markdown(_sag).splitlines() if line.startswith("|")))
 
+
+# a reducer's loss is a torque, so the back-driving boundary moves with the load
+_loss = screw.loss_gearbox_sweep()
+check("with no loss torque the boundary is the thread's own at every thrust, which is the control",
+      all(abs(c["mu_boundary"] - math.tan(screw.lead_angle(0.020, 0.004))) < 1e-3
+          for r in _loss for c in r["cells"] if c["loss_torque_nm"] == 0.0),
+      [c["mu_boundary"] for r in _loss for c in r["cells"] if c["loss_torque_nm"] == 0.0])
+_by_thrust = {r["thrust_n"]: {c["loss_torque_nm"]: c for c in r["cells"]} for r in _loss}
+check("and with a loss torque the boundary moves with the load, upward",
+      _by_thrust[5000.0][0.25]["mu_boundary"] - _by_thrust[500.0][0.25]["mu_boundary"] > 0.05,
+      (_by_thrust[500.0][0.25]["mu_boundary"], _by_thrust[5000.0][0.25]["mu_boundary"]))
+check("a light enough load never back-drives through a reducer with a loss torque",
+      _by_thrust[250.0][0.25]["holds_everywhere"]
+      and not _by_thrust[250.0][0.0]["holds_everywhere"],
+      (_by_thrust[250.0][0.25], _by_thrust[250.0][0.0]))
+check("the README quotes the loss-gearbox table the code produces",
+      screw.loss_gearbox_markdown(_loss) in _readme)
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 

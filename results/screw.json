@@ -264,5 +264,207 @@
    "system_efficiency_pct": 50.0,
    "thread_self_locking_mu": 0.07073553026306459
   }
+ ],
+ "loss_gearbox": [
+  {
+   "thrust_n": 100.0,
+   "cells": [
+    {
+     "loss_torque_nm": 0.0,
+     "mu_boundary": 0.07073553026306459,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.25,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    },
+    {
+     "loss_torque_nm": 0.5,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    },
+    {
+     "loss_torque_nm": 1.0,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    }
+   ]
+  },
+  {
+   "thrust_n": 250.0,
+   "cells": [
+    {
+     "loss_torque_nm": 0.0,
+     "mu_boundary": 0.07073553026306459,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.25,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    },
+    {
+     "loss_torque_nm": 0.5,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    },
+    {
+     "loss_torque_nm": 1.0,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    }
+   ]
+  },
+  {
+   "thrust_n": 500.0,
+   "cells": [
+    {
+     "loss_torque_nm": 0.0,
+     "mu_boundary": 0.07073553026306459,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.25,
+     "mu_boundary": 0.008967977507239783,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.5,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    },
+    {
+     "loss_torque_nm": 1.0,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    }
+   ]
+  },
+  {
+   "thrust_n": 1000.0,
+   "cells": [
+    {
+     "loss_torque_nm": 0.0,
+     "mu_boundary": 0.07073553026306459,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.25,
+     "mu_boundary": 0.03978447544926392,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.5,
+     "mu_boundary": 0.008967977507239783,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 1.0,
+     "mu_boundary": null,
+     "holds_everywhere": true
+    }
+   ]
+  },
+  {
+   "thrust_n": 2000.0,
+   "cells": [
+    {
+     "loss_torque_nm": 0.0,
+     "mu_boundary": 0.07073553026306459,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.25,
+     "mu_boundary": 0.05524312822651377,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.5,
+     "mu_boundary": 0.03978447544926392,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 1.0,
+     "mu_boundary": 0.008967977507239783,
+     "holds_everywhere": false
+    }
+   ]
+  },
+  {
+   "thrust_n": 5000.0,
+   "cells": [
+    {
+     "loss_torque_nm": 0.0,
+     "mu_boundary": 0.07073553026306459,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.25,
+     "mu_boundary": 0.06453451246701752,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.5,
+     "mu_boundary": 0.0583389051594668,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 1.0,
+     "mu_boundary": 0.04596389371011299,
+     "holds_everywhere": false
+    }
+   ]
+  },
+  {
+   "thrust_n": 10000.0,
+   "cells": [
+    {
+     "loss_torque_nm": 0.0,
+     "mu_boundary": 0.07073553026306459,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.25,
+     "mu_boundary": 0.06763434461111995,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.5,
+     "mu_boundary": 0.06453451246701752,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 1.0,
+     "mu_boundary": 0.0583389051594668,
+     "holds_everywhere": false
+    }
+   ]
+  },
+  {
+   "thrust_n": 20000.0,
+   "cells": [
+    {
+     "loss_torque_nm": 0.0,
+     "mu_boundary": 0.07073553026306459,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.25,
+     "mu_boundary": 0.06918476819321231,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 0.5,
+     "mu_boundary": 0.06763434461111995,
+     "holds_everywhere": false
+    },
+    {
+     "loss_torque_nm": 1.0,
+     "mu_boundary": 0.06453451246701752,
+     "holds_everywhere": false
+    }
+   ]
+  }
  ]
 }
