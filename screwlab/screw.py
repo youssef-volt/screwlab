@@ -481,3 +481,78 @@ def bearing_markdown(rows) -> str:
             r["bearing_nm_per_rad"], r["k_over_pivot"], r["critical_rpm"], r["ratio"],
             r["loss_pct"]))
     return "\n".join(out)
+
+
+def system_efficiency(nominal_m: float, lead_m: float, mu: float, gear_efficiency: float = 1.0,
+                      thrust_n: float = 1.0, flank_deg: float = 0.0) -> float:
+    """What reaches the load out of what the motor puts in, thread and gearbox together.
+
+    The Limits say the efficiency here is the thread's and that a gearbox between the motor and the
+    screw is not modelled. A reducer of efficiency ``eta_g`` multiplies it: the same thrust work costs
+    ``1 / (eta_thread eta_g)`` at the motor.
+    """
+    if not 0.0 < gear_efficiency <= 1.0:
+        raise ValueError("a gearbox efficiency is in (0, 1]")
+    return efficiency(nominal_m, lead_m, mu, thrust_n, flank_deg) * gear_efficiency
+
+
+def back_drive_boundary_mu(nominal_m: float, lead_m: float, gear_efficiency: float = 1.0,
+                           flank_deg: float = 0.0, criterion: float = 0.5) -> float | None:
+    """The friction coefficient at which the *system* stops back-driving, or None if it never does.
+
+    A transmission back-drives when its efficiency, taken backwards, is better than about a half: that
+    is the usual rule, and on a bare square thread it is almost the same as the package's own test,
+    ``mu >= tan(lambda)`` - at that mu the efficiency is ``(1 - mu^2) / 2``, which is 0.497 for this
+    screw rather than exactly 0.5. The two are kept apart here: this function answers the rule the
+    gearbox has to satisfy, and `self_locking` answers the thread's own torque test.
+
+    With a reducer in front, the system's efficiency is the product, so the thread has to be better
+    than ``criterion / eta_g`` to back-drive. Once that exceeds the thread's own maximum efficiency -
+    which for a square thread is 1 at a lead angle of 45 degrees - no thread back-drives through that
+    gearbox at all, and the function returns None.
+    """
+    if not 0.0 < gear_efficiency <= 1.0:
+        raise ValueError("a gearbox efficiency is in (0, 1]")
+    need = criterion / gear_efficiency
+    if need >= 1.0:
+        return None
+    lo, hi = 0.0, 50.0
+    if efficiency(nominal_m, lead_m, lo, 1.0, flank_deg) * gear_efficiency < criterion:
+        return 0.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if efficiency(nominal_m, lead_m, mid, 1.0, flank_deg) * gear_efficiency > criterion:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def gearbox_sweep(nominal_m: float = 0.020, lead_m: float = 0.004,
+                  gear_efficiencies=(1.0, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5)) -> list[dict]:
+    """Where the system's back-driving boundary sits, per gearbox efficiency.
+
+    The thread's own boundary does not move: it is a property of the helix. What moves is whether the
+    system as a whole holds, and a reducer is enough to hold a screw that would otherwise overhaul.
+    """
+    rows = []
+    thread_max = efficiency(nominal_m, lead_m, 0.0)
+    for eta_g in gear_efficiencies:
+        mu_star = back_drive_boundary_mu(nominal_m, lead_m, eta_g)
+        rows.append({"gear_efficiency": eta_g, "mu_boundary": mu_star,
+                     "holds_everywhere": mu_star is None,
+                     "thread_efficiency_pct": 100.0 * thread_max,
+                     "system_efficiency_pct": 100.0 * thread_max * eta_g,
+                     "thread_self_locking_mu": math.tan(lead_angle(nominal_m, lead_m))})
+    return rows
+
+
+def gearbox_markdown(rows) -> str:
+    out = ["| gearbox efficiency | thread efficiency, best case | system, best case | back-drive boundary mu | thread's own boundary |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        bound = "never back-drives" if r["holds_everywhere"] else "%.4f" % r["mu_boundary"]
+        out.append("| %.2f | %.1f%% | %.1f%% | %s | %.4f |" % (
+            r["gear_efficiency"], r["thread_efficiency_pct"], r["system_efficiency_pct"], bound,
+            r["thread_self_locking_mu"]))
+    return "\n".join(out)

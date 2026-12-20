@@ -206,5 +206,63 @@
    "efficiency": 0.21664157817400095,
    "self_locking": true
   }
+ ],
+ "gearbox": [
+  {
+   "gear_efficiency": 1.0,
+   "mu_boundary": 0.07003469097559076,
+   "holds_everywhere": false,
+   "thread_efficiency_pct": 100.0,
+   "system_efficiency_pct": 100.0,
+   "thread_self_locking_mu": 0.07073553026306459
+  },
+  {
+   "gear_efficiency": 0.95,
+   "mu_boundary": 0.06306246264997867,
+   "holds_everywhere": false,
+   "thread_efficiency_pct": 100.0,
+   "system_efficiency_pct": 95.0,
+   "thread_self_locking_mu": 0.07073553026306459
+  },
+  {
+   "gear_efficiency": 0.9,
+   "mu_boundary": 0.056083319471655235,
+   "holds_everywhere": false,
+   "thread_efficiency_pct": 100.0,
+   "system_efficiency_pct": 90.0,
+   "thread_self_locking_mu": 0.07073553026306459
+  },
+  {
+   "gear_efficiency": 0.8,
+   "mu_boundary": 0.042104247368329295,
+   "holds_everywhere": false,
+   "thread_efficiency_pct": 100.0,
+   "system_efficiency_pct": 80.0,
+   "thread_self_locking_mu": 0.07073553026306459
+  },
+  {
+   "gear_efficiency": 0.7,
+   "mu_boundary": 0.028097392083868758,
+   "holds_everywhere": false,
+   "thread_efficiency_pct": 100.0,
+   "system_efficiency_pct": 70.0,
+   "thread_self_locking_mu": 0.07073553026306459
+  },
+  {
+   "gear_efficiency": 0.6,
+   "mu_boundary": 0.01406267070794322,
+   "holds_everywhere": false,
+   "thread_efficiency_pct": 100.0,
+   "system_efficiency_pct": 60.0,
+   "thread_self_locking_mu": 0.07073553026306459
+  },
+  {
+   "gear_efficiency": 0.5,
+   "mu_boundary": null,
+   "holds_everywhere": true,
+   "thread_efficiency_pct": 100.0,
+   "system_efficiency_pct": 50.0,
+   "thread_self_locking_mu": 0.07073553026306459
+  }
  ]
 }

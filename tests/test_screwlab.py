@@ -91,6 +91,21 @@ check("the case is self-locking and about a third efficient",
 import bench
 _readme = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                             "README.md")).read()
+# --- the gearbox the Limits say is not modelled: it moves the back-driving boundary
+_gear = screw.gearbox_sweep()
+check("with no gearbox the system boundary is the thread's own, to a percent",
+      abs(_gear[0]["mu_boundary"] - _gear[0]["thread_self_locking_mu"]) < 0.01 * _gear[0]["thread_self_locking_mu"],
+      (_gear[0]["mu_boundary"], _gear[0]["thread_self_locking_mu"]))
+check("a reducer only ever makes the system hold sooner",
+      all(_gear[i]["mu_boundary"] is None or _gear[i + 1]["mu_boundary"] is None
+          or _gear[i + 1]["mu_boundary"] <= _gear[i]["mu_boundary"] for i in range(len(_gear) - 1)),
+      [r["mu_boundary"] for r in _gear])
+check("a 90% gearbox holds screws the bare thread would let run back",
+      0.05 < _gear[2]["mu_boundary"] < _gear[2]["thread_self_locking_mu"], _gear[2])
+check("a 50% gearbox never back-drives at any friction",
+      _gear[-1]["holds_everywhere"] is True, _gear[-1])
+check("the README quotes the gearbox table in full", screw.gearbox_markdown(_gear) in _readme)
+
 check("the README quotes the lead-angle table in full",
       bench.lead_angle_table(screw.lead_angle_sweep()) in _readme)
 check("the README quotes the friction table in full", bench.friction_table() in _readme)
