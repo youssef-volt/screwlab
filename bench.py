@@ -77,7 +77,7 @@ def friction_table(nominal_m=0.020, lead_m=0.004, thrust_n=5000.0,
 
 
 def length_table(nominal_m=0.020, lengths=(0.2, 0.3, 0.5, 0.8, 1.2)):
-    lines = ["| screw length | critical speed, one fixed end | pinned both ends |",
+    lines = ["| screw length | critical speed, clamped-free | pinned both ends |",
              "| ---: | ---: | ---: |"]
     for L in lengths:
         lines.append("| %.1f m | %.0f rpm | %.0f rpm |" % (

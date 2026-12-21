@@ -60,9 +60,21 @@ _fast = screw.critical_speed_rpm(0.020, 0.3)
 _slow = screw.critical_speed_rpm(0.020, 0.6)
 check("a longer screw whirls at a lower speed, as the square of its length",
       abs(_fast / _slow - 4.0) < 0.05, (_fast, _slow))
-check("a fixed end raises it fourfold over pinned ends",
-      abs(screw.critical_speed_rpm(0.020, 0.5, True)
-          / screw.critical_speed_rpm(0.020, 0.5, False) - 4.0) < 0.01)
+check("the bare whirl speed is the closed form for each declared end condition",
+      all(abs(screw.critical_speed_rpm(0.020, 0.5, end=e)
+              - screw.END_BETA[e] ** 2 / 0.5 ** 2
+              * math.sqrt(200.0e9 * math.pi * 0.020 ** 4 / 64.0
+                          / (7850.0 * math.pi * 0.020 ** 2 / 4.0)) * 60.0 / (2.0 * math.pi)) < 1e-6
+          for e in screw.END_BETA), sorted(screw.END_BETA))
+check("a clamped-free shaft whirls slower than a pinned one, and a fixed span faster",
+      screw.critical_speed_rpm(0.020, 0.5, end="clamped-free")
+      < screw.critical_speed_rpm(0.020, 0.5, end="pinned-pinned")
+      < screw.critical_speed_rpm(0.020, 0.5, end="fixed-fixed"))
+check("the boolean end_fixed still means clamped-free and pinned-pinned",
+      screw.critical_speed_rpm(0.020, 0.5, True)
+      == screw.critical_speed_rpm(0.020, 0.5, end="clamped-free")
+      and screw.critical_speed_rpm(0.020, 0.5, False)
+      == screw.critical_speed_rpm(0.020, 0.5, end="pinned-pinned"))
 check("a thicker screw whirls faster",
       screw.critical_speed_rpm(0.030, 0.5) > screw.critical_speed_rpm(0.020, 0.5))
 

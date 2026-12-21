@@ -296,21 +296,49 @@ def sag_coupling_markdown(rows) -> str:
             r["length_m"], r["sag_mm"], r["straight_rpm"], r["sagged_rpm"], r["difference_pct"]))
     return "\n".join(out)
 
+#: the first root of the bending mode equation for each end condition, in beta L. A whirl speed is
+#: the shaft's first lateral frequency, ``(beta / L)^2 / (2 pi) * sqrt(EI / (rho A))`` in Hz, so
+#: these four numbers are the whole of the end-condition model.
+END_BETA = {
+    "clamped-free": 1.875104068711961,      # a bearing at one end, nothing at the other
+    "fixed-pinned": 3.926602312047917,      # a bearing at one end, a nut supporting at the other
+    "pinned-pinned": math.pi,               # both ends supported, neither clamped
+    "fixed-fixed": 4.730040744862704,
+}
+
+#: what the boolean ``end_fixed`` has always meant, kept so every existing caller keeps its meaning
+END_OF_BOOL = {True: "clamped-free", False: "pinned-pinned"}
+
+
 def critical_speed_rpm(nominal_m: float, length_m: float, end_fixed: bool = True,
-                       E_pa: float = 200.0e9, density: float = 7850.0) -> float:
+                       E_pa: float = 200.0e9, density: float = 7850.0,
+                       end: str | None = None) -> float:
     """The speed at which the screw whirls, from the shaft's own first bending mode, in rpm.
 
-    A screw in compression between a nut and a bearing behaves as a column; the whirl speed is the
-    shaft's first lateral frequency, ``(k pi)^2 / (2 pi L^2) * sqrt(EI / (rho A))``, with ``k`` = 1
-    for a pinned-pinned span and 2 for one fixed end, times 60 to get rpm.
+    A screw between a bearing and a nut whirls at its first lateral frequency,
+    ``(beta / L)^2 / (2 pi) * sqrt(EI / (rho A))`` times 60, and ``beta`` is the first root of the
+    bending mode equation for the end condition: 1.8751 for a clamped-free shaft, 3.9266 for one
+    fixed and one pinned end, 3.1416 for a pinned span, 4.7300 for a fixed-fixed one. Pass ``end``
+    by name for the four; ``end_fixed`` is the older boolean and still means clamped-free when it is
+    true and pinned-pinned when it is false.
+
+    This function shipped with ``beta = 2 pi`` for the fixed case until 21 December 2026, which is
+    no beam's root at all: it printed 38058 rpm for a 0.5 m, 20 mm screw where a clamped-free shaft
+    whirls at 3389. The table it fed was wrong by that factor in every absolute number; the ratios
+    in the same tables were unaffected, because the nut's drop is a factor on whatever the bare
+    speed is.
     """
     if length_m <= 0.0:
         raise ValueError("length must be positive")
+    if end is None:
+        end = END_OF_BOOL[bool(end_fixed)]
+    if end not in END_BETA:
+        raise ValueError("end must be one of %s" % ", ".join(sorted(END_BETA)))
     d = nominal_m
     area = math.pi * d * d / 4.0
     inertia = math.pi * d ** 4 / 64.0
-    k = 2.0 if end_fixed else 1.0
-    w = (k * math.pi) ** 2 / length_m ** 2 * math.sqrt(E_pa * inertia / (density * area))
+    beta = END_BETA[end]
+    w = beta ** 2 / length_m ** 2 * math.sqrt(E_pa * inertia / (density * area))
     return w * 60.0 / (2.0 * math.pi)
 
 
@@ -431,6 +459,87 @@ def nut_inertia_kgm2(mass_kg: float, radius_m: float) -> float:
     if mass_kg < 0.0 or radius_m < 0.0:
         raise ValueError("a nut has a mass and a radius, not negative ones")
     return 0.5 * mass_kg * radius_m * radius_m
+
+
+#: the first six roots of the clamped-free and pinned-pinned bending mode equations
+BETA_L = {True: (1.875104068711961, 4.694091132974174, 7.854757438237613,
+                 10.995540734875467, 14.137168391046471, 17.278759532088236),
+          False: (math.pi, 2.0 * math.pi, 3.0 * math.pi, 4.0 * math.pi,
+                  5.0 * math.pi, 6.0 * math.pi)}
+
+
+def _mode_terms(n_terms: int, end_fixed: bool, samples: int = 20001):
+    """The first ``n_terms`` bending modes as callables, each normalised so its square integrates to 1.
+
+    With that normalisation the shaft's own mass and stiffness are ``rho A L`` times the identity and
+    ``rho A L omega_i^2``, which is what makes the nut's rank-one term the whole of the problem.
+    """
+    if not 1 <= n_terms <= len(BETA_L[end_fixed]):
+        raise ValueError("n_terms must be between 1 and %d" % len(BETA_L[end_fixed]))
+    xi = [i / (samples - 1) for i in range(samples)]
+    terms = []
+    for b in BETA_L[end_fixed][:n_terms]:
+        if end_fixed:
+            sigma = (math.cosh(b) + math.cos(b)) / (math.sinh(b) + math.sin(b))
+            raw = [((math.cosh(b * x) - math.cos(b * x))
+                    - sigma * (math.sinh(b * x) - math.sin(b * x))) for x in xi]
+        else:
+            raw = [math.sin(b * x) for x in xi]
+        # Simpson over a uniform grid: exact to the quadrature's own accuracy for these shapes
+        h = xi[1] - xi[0]
+        integral = h / 3.0 * (raw[0] ** 2 + raw[-1] ** 2
+                              + 4.0 * sum(v ** 2 for v in raw[1:-1:2])
+                              + 2.0 * sum(v ** 2 for v in raw[2:-2:2]))
+        c = 1.0 / math.sqrt(integral)
+
+        def term(x, b=b, c=c, end_fixed=end_fixed):
+            if end_fixed:
+                sigma = (math.cosh(b) + math.cos(b)) / (math.sinh(b) + math.sin(b))
+                return c * ((math.cosh(b * x) - math.cos(b * x))
+                            - sigma * (math.sinh(b * x) - math.sin(b * x)))
+            return c * math.sin(b * x)
+
+        terms.append(term)
+    return terms
+
+
+def critical_speed_with_nut_ritz_rpm(nominal_m: float, length_m: float, nut_mass_kg: float,
+                                     nut_position_m: float | None = None, end_fixed: bool = True,
+                                     n_terms: int = 6, E_pa: float = 200.0e9,
+                                     density: float = 7850.0) -> float:
+    """The same whirl speed from a Ritz solution in ``n_terms`` of the shaft's own modes, in rpm.
+
+    Rayleigh with one shape is an upper bound, and the nut's mass pulls the mode towards itself in a
+    way one shape cannot follow. This is the same bound with the freedom to bend: the trial set is the
+    bare shaft's first ``n_terms`` bending modes, the nut is a rank-one mass term ``M phi phi^T``, and
+    the smallest eigenvalue of that pencil is the first whirl speed. With one term it is the closed
+    form in ``critical_speed_with_nut_rpm`` exactly, and each added term can only lower the answer,
+    so the difference between the two is the size of the bound's own error.
+    """
+    import numpy as np
+
+    if nut_mass_kg < 0.0:
+        raise ValueError("a nut has a mass, not a negative one")
+    if length_m <= 0.0:
+        raise ValueError("length must be positive")
+    area = math.pi * nominal_m * nominal_m / 4.0
+    shaft_mass = density * area * length_m
+    xi = 1.0 if nut_position_m is None else nut_position_m / length_m
+    if not 0.0 <= xi <= 1.0:
+        raise ValueError("the nut sits on the span")
+    terms = _mode_terms(n_terms, end_fixed)
+    psi = np.array([t(xi) for t in terms])
+    stiffness = np.diag([shaft_mass * (b / length_m) ** 4 * E_pa * (area * nominal_m ** 2 / 16.0)
+                         / (density * area) for b in BETA_L[end_fixed][:n_terms]])
+    # omega_i^2 for a uniform beam is (beta_i / L)^4 EI / (rho A), and the shaft's own mass matrix is
+    # the identity under the normalisation above
+    omega2 = np.array([(b / length_m) ** 4 * E_pa * (area * nominal_m ** 2 / 16.0)
+                       / (density * area) for b in BETA_L[end_fixed][:n_terms]])
+    stiffness = np.diag(shaft_mass * omega2)
+    mass = shaft_mass * np.eye(n_terms) + nut_mass_kg * np.outer(psi, psi)
+    eigenvalues = np.linalg.eigvalsh(np.linalg.solve(mass, stiffness))
+    omega = math.sqrt(max(float(eigenvalues[0]), 0.0))
+    return 60.0 * omega / (2.0 * math.pi)
 
 
 def critical_speed_with_nut_rpm(nominal_m: float, length_m: float, nut_mass_kg: float,

@@ -17,7 +17,7 @@ rather than a decimal.
 
 ```sh
 python3 bench.py                          # figures, tables, results/screw.json
-python3 tests/test_screwlab.py            # 78 checks
+python3 tests/test_screwlab.py            # 80 checks
 ```
 
 The check that these are the numbers the current code produces: clone the repository, run the
@@ -42,7 +42,7 @@ A 20 mm screw with a 4 mm lead, a friction coefficient of 0.15, raising 5 kN:
 | torque to lower it | 3.53 N m |
 | efficiency | 32% |
 | holds itself | yes |
-| critical speed, 0.5 m, one fixed end | 38058 rpm |
+| critical speed, 0.5 m, clamped-free | 3389 rpm |
 | thrust a 5 N m motor raises | 2490 N |
 
 That is the shape of a real selection: a 20 mm screw at 5 kN costs about 10 N m and returns a third of
@@ -88,21 +88,43 @@ application is the higher coefficient.
 
 A screw in compression whirls at the shaft's own first bending frequency. For a 20 mm screw:
 
-| screw length | critical speed, one fixed end | pinned both ends |
+| screw length | critical speed, clamped-free | pinned both ends |
 | ---: | ---: | ---: |
-| 0.2 m | 237860 rpm | 59465 rpm |
-| 0.3 m | 105716 rpm | 26429 rpm |
-| 0.5 m | 38058 rpm | 9514 rpm |
-| 0.8 m | 14866 rpm | 3717 rpm |
-| 1.2 m | 6607 rpm | 1652 rpm |
+| 0.2 m | 21184 rpm | 59465 rpm |
+| 0.3 m | 9415 rpm | 26429 rpm |
+| 0.5 m | 3389 rpm | 9514 rpm |
+| 0.8 m | 1324 rpm | 3717 rpm |
+| 1.2 m | 588 rpm | 1652 rpm |
 
 The fixed end is worth four times the pinned span, and length is squared, so a screw twice as long
 whirls four times as slowly. Past 0.5 m the number falls into the range a real drive runs at, which is
 why long screws are usually in tension with the nut travelling rather than in compression.
 
-At the short end the model's answer is not the limit: 237,000 rpm for a 0.2 m screw is far beyond any
-bearing or seal, so a short screw is limited by its bearings and its nut, not by whirl. The table is
-there to show where whirl starts to matter, not to be read as an operating speed.
+At the short end the model's answer is not the limit: 21,000 rpm for a 0.2 m screw is beyond any
+bearing or seal that would carry it, so a short screw is limited by its bearings and its nut, not by
+whirl. The table is there to show where whirl starts to matter, not to be read as an operating speed.
+
+## A correction: the clamped-free coefficient, which was 2 pi
+
+Every whirl number in this file was wrong until 21 December 2026, in the absolute columns only. The
+critical speed was computed as `(k pi)^2 / L^2 * sqrt(EI/(rho A))` with `k = 2` for the fixed case,
+which puts beta at 6.2832 - and no beam has that root. A clamped-free shaft's first root is 1.8751,
+one fixed and one pinned end is 3.9266, a pinned span is 3.1416 (that column was right all along) and
+a fixed-fixed span is 4.7300. So the default column was 3.35 times the shaft it describes: 38058 rpm
+for the 0.5 m, 20 mm screw where the clamped-free shaft whirls at 3389.
+
+What did not move is every ratio in the same tables. The nut-mass drop is a factor applied to the bare
+speed, so "0.2 kg takes 23% off a clamped-free half-metre screw" was right and is still right, and the
+bearing-stiffness losses are fractions of the same speed for the same reason. What moved is every
+absolute rpm, and the sentences that leaned on them.
+
+`critical_speed_rpm` now carries the four roots in `END_BETA` and takes the end condition by name
+(`end="clamped-free"` and so on), with the older `end_fixed` boolean still meaning clamped-free when
+true and pinned-pinned when false, so no caller changed meaning. The default stays clamped-free,
+because that is what this file describes and it is the conservative number: a span supported at a
+bearing and by a nut is nearer fixed-pinned, and that is now selectable with `end="fixed-pinned"`.
+A guard in the test suite compares the bare speed against the closed form for each of the four end
+conditions, so a wrong coefficient cannot ship again.
 
 ## The nut on the shaft, and how much of the whirl speed it takes
 
@@ -123,11 +145,11 @@ python3 -c "from screwlab import screw; print(screw.nut_mass_markdown(screw.nut_
 ```
 | nut mass | clamped-free, nut at the end | drop | pinned span, nut at mid span | drop |
 | ---: | ---: | ---: | ---: | ---: |
-| 0.00 kg | 38058 rpm | 1.00x | 9514 rpm | 1.00x |
-| 0.05 kg | 35228 rpm | 1.08x | 9151 rpm | 1.04x |
-| 0.10 kg | 32949 rpm | 1.16x | 8826 rpm | 1.08x |
-| 0.20 kg | 29465 rpm | 1.29x | 8267 rpm | 1.15x |
-| 0.50 kg | 23288 rpm | 1.63x | 7070 rpm | 1.35x |
+| 0.00 kg | 3389 rpm | 1.00x | 9514 rpm | 1.00x |
+| 0.05 kg | 3137 rpm | 1.08x | 9151 rpm | 1.04x |
+| 0.10 kg | 2934 rpm | 1.16x | 8826 rpm | 1.08x |
+| 0.20 kg | 2624 rpm | 1.29x | 8267 rpm | 1.15x |
+| 0.50 kg | 2074 rpm | 1.63x | 7070 rpm | 1.35x |
 ```
 
 A 20 mm screw half a metre long is 1.23 kg of steel, so its generalised mass is 0.30 kg clamped-free
@@ -212,15 +234,15 @@ python3 -c "from screwlab import screw; print(screw.bearing_markdown(screw.beari
 ```
 | End support (N m/rad) | over 3EI/L | Critical speed | of the clamped speed | lost |
 | ---: | ---: | ---: | ---: | ---: |
-| 1000 | 0.11 | 11787 rpm | 0.310 | 69.0% |
-| 3000 | 0.32 | 18701 rpm | 0.491 | 50.9% |
-| 10000 | 1.06 | 27306 rpm | 0.718 | 28.2% |
-| 30000 | 3.18 | 33198 rpm | 0.872 | 12.8% |
-| 100000 | 10.61 | 36382 rpm | 0.956 | 4.4% |
-| 1000000 | 106.10 | 37880 rpm | 0.995 | 0.5% |
+| 1000 | 0.11 | 1050 rpm | 0.310 | 69.0% |
+| 3000 | 0.32 | 1666 rpm | 0.491 | 50.9% |
+| 10000 | 1.06 | 2432 rpm | 0.718 | 28.2% |
+| 30000 | 3.18 | 2957 rpm | 0.872 | 12.8% |
+| 100000 | 10.61 | 3240 rpm | 0.956 | 4.4% |
+| 1000000 | 106.10 | 3374 rpm | 0.995 | 0.5% |
 ```
 
-On this screw - 20 mm on a half metre, steel, clamped-free - the clamped speed is 38058 rpm and the
+On this screw - 20 mm on a half metre, steel, clamped-free - the clamped speed is 3389 rpm and the
 stiffness that costs a tenth of it is 40179 N m/rad; a quarter of it costs 12118, and half of it
 3142. Those are the numbers to hold against a support's catalogue entry, and the point of the table
 is that the curve is steep only below about 3 EI/L: at ten times that pivot the loss is 4.4%, and at
@@ -319,12 +341,12 @@ python3 -c "from screwlab import screw; print(screw.thrust_markdown(screw.thrust
 ```
 | Thrust / preload | Bearings carrying it | Pair stiffness, of unloaded | Critical speed | of the unloaded pair | of the clamped speed |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0.0 | 2 | 1.000 | 34252 rpm | +0.0% | 0.900 |
-| 0.5 | 2 | 0.993 | 34229 rpm | -0.1% | 0.899 |
-| 1.0 | 2 | 0.969 | 34149 rpm | -0.3% | 0.897 |
-| 1.5 | 2 | 0.918 | 33963 rpm | -0.8% | 0.892 |
-| 2.0 | 1 | 0.630 | 32487 rpm | -5.2% | 0.854 |
-| 2.5 | 1 | 0.655 | 32658 rpm | -4.7% | 0.858 |
+| 0.0 | 2 | 1.000 | 3051 rpm | +0.0% | 0.900 |
+| 0.5 | 2 | 0.993 | 3048 rpm | -0.1% | 0.899 |
+| 1.0 | 2 | 0.969 | 3041 rpm | -0.3% | 0.897 |
+| 1.5 | 2 | 0.918 | 3025 rpm | -0.8% | 0.892 |
+| 2.0 | 1 | 0.630 | 2893 rpm | -5.2% | 0.854 |
+| 2.5 | 1 | 0.655 | 2909 rpm | -4.7% | 0.858 |
 ```
 
 Two things happen and only the second is obvious. While both bearings carry load the pair **softens**:
@@ -362,6 +384,12 @@ python3 -c "from screwlab import screw; print(screw.sag_markdown(screw.sag_sweep
 | 0.50 m | 25 | 0.013 mm | 0.003 mm | 0.016 mm |
 | 1.00 m | 50 | 0.200 mm | 0.026 mm | 0.226 mm |
 | 1.50 m | 75 | 1.015 mm | 0.088 mm | 1.103 mm |
+
+A 1.50 m span of 20 mm screw droops 1.103 mm under its own weight with a 0.2 kg nut at mid-
+span, and the two terms are not the same size: the screw's own weight is 92% of it. The sag
+goes as the fourth power of the span, so the number that matters is not the sag at one
+length but where it stops being acceptable - at 75 diameters the droop is 1.10 mm, which is
+already a nut alignment problem on a screw whose lead is a few millimetres.
 ```
 
 A 1.5 m span of 20 mm screw droops 1.10 mm, and the screw's own weight is 92% of it - the nut is
@@ -489,7 +517,11 @@ the answer to "does it hold" is the load, not the reducer.
   0.05 to a dry 0.25 the raise torque goes 5.45 to 14.69 N m and the efficiency 58.4% to 21.7%, and
   the self-locking boundary falls between the two, at `mu = tan(lambda) = 0.071` - so the one number
   this package holds fixed is worth a factor of 2.7 in the torque a motor has to supply.
-- **The critical speed is the shaft's first bending mode, with the nut's mass on it.** The bearings'
+- **The critical speed is the shaft's first bending mode, with the nut's mass on it.** The end
+  condition is one of four (`END_BETA`): clamped-free, which is the default, fixed-pinned, pinned-
+  pinned and fixed-fixed, and the coefficient is that case's own first root rather than a rounded
+  factor. It was `k = 2` in `(k pi)^2/L^2` for the fixed case until 21 December 2026, which is not a
+  beam root at all; the section on the correction says what moved and what did not. The bearings'
   stiffness is priced now (`critical_speed_with_bearing_rpm`, the section above): the ideal clamp is
   the infinite-stiffness end of a curve, and on this screw a support of 40179 N m/rad costs a tenth
   of the whirl speed while one of 3142 halves it. A lateral load is in now, as a static one:
@@ -518,7 +550,7 @@ the answer to "does it hold" is the load, not the reducer.
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              78 checks, no pytest
+tests/              80 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```

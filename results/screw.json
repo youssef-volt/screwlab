@@ -11,7 +11,7 @@
   "lower_torque_nm": 3.529452484210753,
   "efficiency": 0.31705363832192973,
   "self_locking": true,
-  "critical_speed_rpm": 38057.590068085476,
+  "critical_speed_rpm": 3389.4739425153352,
   "lift_with_motor_n": 2490.133452365224,
   "motor_torque_nm": 5.0
  },
@@ -210,8 +210,8 @@
    "thrust_over_preload": 0.0,
    "tilt_nm_per_rad": 40179.31656959579,
    "stiffness_ratio": 1.0,
-   "critical_rpm": 34251.83106127693,
-   "speed_ratio": 0.9,
+   "critical_rpm": 3050.5265482638015,
+   "speed_ratio": 0.8999999999999999,
    "speed_of_unloaded_pct": 0.0,
    "bearings_loaded": 2
   },
@@ -219,8 +219,8 @@
    "thrust_over_preload": 0.5,
    "tilt_nm_per_rad": 39893.59424596103,
    "stiffness_ratio": 0.9928888207160057,
-   "critical_rpm": 34228.54985704185,
-   "speed_ratio": 0.8993882638340097,
+   "critical_rpm": 3048.4530844694837,
+   "speed_ratio": 0.8993882638340098,
    "speed_of_unloaded_pct": -0.06797068511001925,
    "bearings_loaded": 2
   },
@@ -228,25 +228,25 @@
    "thrust_over_preload": 1.0,
    "tilt_nm_per_rad": 38942.0903141226,
    "stiffness_ratio": 0.9692073842687158,
-   "critical_rpm": 34148.91658231077,
+   "critical_rpm": 3041.3608090738194,
    "speed_ratio": 0.8972958224947496,
-   "speed_of_unloaded_pct": -0.30046416725004743,
+   "speed_of_unloaded_pct": -0.30046416725003633,
    "bearings_loaded": 2
   },
   {
    "thrust_over_preload": 1.5,
    "tilt_nm_per_rad": 36865.15893162064,
    "stiffness_ratio": 0.917515828517526,
-   "critical_rpm": 33962.99997471789,
-   "speed_ratio": 0.8924106837547433,
-   "speed_of_unloaded_pct": -0.843257360584071,
+   "critical_rpm": 3024.802758608996,
+   "speed_ratio": 0.8924106837547434,
+   "speed_of_unloaded_pct": -0.8432573605840599,
    "bearings_loaded": 2
   },
   {
    "thrust_over_preload": 2.0,
    "tilt_nm_per_rad": 25311.383358211802,
    "stiffness_ratio": 0.6299605249474367,
-   "critical_rpm": 32486.903106250782,
+   "critical_rpm": 2893.339051544335,
    "speed_ratio": 0.8536248104026379,
    "speed_of_unloaded_pct": -5.152798844151329,
    "bearings_loaded": 1
@@ -255,14 +255,14 @@
    "thrust_over_preload": 2.5,
    "tilt_nm_per_rad": 26324.89953124077,
    "stiffness_ratio": 0.6551853485522242,
-   "critical_rpm": 32657.924518287757,
-   "speed_ratio": 0.8581185634682161,
+   "critical_rpm": 2908.57051046421,
+   "speed_ratio": 0.858118563468216,
    "speed_of_unloaded_pct": -4.65349294797599,
    "bearings_loaded": 1
   }
  ],
  "friction_table": "| friction | torque to raise 5 kN | efficiency | holds itself |\n| ---: | ---: | ---: | --- |\n| 0.05 | 5.45 N m | 58% | no |\n| 0.10 | 7.74 N m | 41% | yes |\n| 0.15 | 10.04 N m | 32% | yes |\n| 0.20 | 12.36 N m | 26% | yes |\n| 0.30 | 17.04 N m | 19% | yes |",
- "length_table": "| screw length | critical speed, one fixed end | pinned both ends |\n| ---: | ---: | ---: |\n| 0.2 m | 237860 rpm | 59465 rpm |\n| 0.3 m | 105716 rpm | 26429 rpm |\n| 0.5 m | 38058 rpm | 9514 rpm |\n| 0.8 m | 14866 rpm | 3717 rpm |\n| 1.2 m | 6607 rpm | 1652 rpm |",
+ "length_table": "| screw length | critical speed, clamped-free | pinned both ends |\n| ---: | ---: | ---: |\n| 0.2 m | 21184 rpm | 59465 rpm |\n| 0.3 m | 9415 rpm | 26429 rpm |\n| 0.5 m | 3389 rpm | 9514 rpm |\n| 0.8 m | 1324 rpm | 3717 rpm |\n| 1.2 m | 588 rpm | 1652 rpm |",
  "mu_sweep": [
   {
    "mu": 0.05,
