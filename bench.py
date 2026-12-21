@@ -193,6 +193,70 @@ def write_pair_figure(spans, thrust):
     plt.close(fig)
 
 
+
+
+def md_to_html(md):
+    """The tables in this README are simple enough that a dozen lines are a full parser."""
+    # the block markers the README uses are not part of the table: a line like <!-- thread:start -->
+    # would otherwise be taken for the header row and every column name would come out as a rule
+    out, rows = [], [line for line in md.strip().splitlines()
+                     if line.strip() and not line.strip().startswith("<!--")]
+    head = rows[0]
+    body = rows[2:]
+    out.append("<table><thead><tr>")
+    for cell in head.strip("|").split("|"):
+        out.append("<th>%s</th>" % cell.strip())
+    out.append("</tr></thead><tbody>")
+    for row in body:
+        out.append("<tr>")
+        for cell in row.strip("|").split("|"):
+            out.append("<td>%s</td>" % cell.strip())
+        out.append("</tr>")
+    out.append("</tbody></table>")
+    return "".join(out)
+
+
+def write_page(rep):
+    """The demo page: the same tables the README carries, as one file that opens from the repo."""
+    import shutil
+    docs = os.path.join(HERE, "docs")
+    os.makedirs(docs, exist_ok=True)
+    css = ("body{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;"
+           "line-height:1.5;color:#16181d}h1{font-size:1.6rem}h2{font-size:1.1rem;margin-top:2rem}"
+           "table{border-collapse:collapse;width:100%;font-size:.9rem;margin:1rem 0}"
+           "th,td{border-bottom:1px solid #e3e5ea;padding:.35rem .5rem;text-align:right}"
+           "th:first-child,td:first-child{text-align:left}img{max-width:100%}")
+    case = rep["case"]
+    html = ["<!doctype html><meta charset='utf-8'><title>ScrewLab</title><style>%s</style>" % css,
+            "<h1>ScrewLab</h1>",
+            "<p>A lead screw as an actuator: what it lifts, what torque it costs, whether it holds "
+            "its own load, and the speed at which the screw itself starts to whirl.</p>",
+            "<h2>The screw</h2>",
+            "<p>20 mm nominal, 4 mm lead, friction %.2f, raising %.0f N: <strong>%.2f N m</strong> to "
+            "raise it, %.2f N m to lower it, %.1f%% efficient, and it %s its own load.</p>"
+            % (case["mu"], case["thrust_n"], case["raise_torque_nm"], case["lower_torque_nm"],
+               100.0 * case["efficiency"], "holds" if case["self_locking"] else "does not hold"),
+            "<h2>The lead angle is the design variable</h2>",
+            "<img src='lead_angle.png' alt='torque and efficiency against the lead angle'>",
+            md_to_html(lead_angle_table(rep["lead_angle"])),
+            "<h2>Friction, which is the number you supply</h2>",
+            md_to_html(rep["friction_table"]),
+            "<h2>Flank angle and collar</h2>", md_to_html(thread_markdown(rep["thread"])),
+            "<h2>One friction coefficient for the whole thread</h2>",
+            md_to_html(screw.mu_markdown(rep["mu_sweep"])),
+            "<h2>A gearbox in front of it</h2>", md_to_html(screw.gearbox_markdown(rep["gearbox"])),
+            md_to_html(screw.loss_gearbox_markdown(rep["loss_gearbox"])),
+            "<h2>The bearings the screw turns in</h2>",
+            "<img src='bearing_pair.png' alt='what a pair of bearings costs, in span and in preload'>",
+            md_to_html(screw.span_markdown(rep["bearing_pair_spans"])),
+            md_to_html(screw.thrust_markdown(rep["bearing_pair_thrust"])),
+            "<h2>Whirl, and the length that decides it</h2>", md_to_html(rep["length_table"])]
+    with open(os.path.join(docs, "index.html"), "w") as fh:
+        fh.write("\n".join(html) + "\n")
+    for name in ("lead_angle.png", "bearing_pair.png"):
+        shutil.copyfile(os.path.join(FIG, name), os.path.join(docs, name))
+
+
 def main():
     os.makedirs(RES, exist_ok=True)
     sweep = screw.lead_angle_sweep()
@@ -231,6 +295,7 @@ def main():
     print(screw.thrust_markdown(thrust))
     print()
     print("case:", {k: (round(v, 4) if isinstance(v, float) else v) for k, v in case.items()})
+    write_page(rep)
     return rep
 
 
