@@ -70,6 +70,22 @@ check("a clamped-free shaft whirls slower than a pinned one, and a fixed span fa
       screw.critical_speed_rpm(0.020, 0.5, end="clamped-free")
       < screw.critical_speed_rpm(0.020, 0.5, end="pinned-pinned")
       < screw.critical_speed_rpm(0.020, 0.5, end="fixed-fixed"))
+check("one Ritz term is the closed form exactly",
+      abs(screw.critical_speed_with_nut_ritz_rpm(0.020, 0.5, 0.2, n_terms=1)
+          - screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.2)) < 1e-9)
+_ritz = [screw.critical_speed_with_nut_ritz_rpm(0.020, 0.5, 0.2, n_terms=n) for n in range(1, 7)]
+check("the Ritz falls with every mode added, which a one-mode bound cannot",
+      all(_ritz[i] > _ritz[i + 1] for i in range(len(_ritz) - 1)), _ritz)
+check("and it converges above nothing: the bound is high, the Ritz is the answer",
+      screw.critical_speed_with_nut_rpm(0.020, 0.5, 0.2) > _ritz[-1] > 0.99 * _ritz[-1])
+check("the clamped-free generalised mass is a quarter of the shaft's, not 0.2427",
+      abs(screw.MODE_MASS_FRACTION[True] - 0.25) < 1e-12
+      and abs(screw.MODE_MASS_FRACTION[False] - 0.5) < 1e-12, screw.MODE_MASS_FRACTION)
+check("the README quotes the Ritz table",
+      all(line in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                    "README.md")).read()
+          for line in screw.ritz_markdown(screw.ritz_sweep()).splitlines()
+          if line.startswith("|")))
 check("the boolean end_fixed still means clamped-free and pinned-pinned",
       screw.critical_speed_rpm(0.020, 0.5, True)
       == screw.critical_speed_rpm(0.020, 0.5, end="clamped-free")

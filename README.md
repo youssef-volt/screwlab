@@ -17,7 +17,7 @@ rather than a decimal.
 
 ```sh
 python3 bench.py                          # figures, tables, results/screw.json
-python3 tests/test_screwlab.py            # 80 checks
+python3 tests/test_screwlab.py            # 85 checks
 ```
 
 The check that these are the numbers the current code produces: clone the repository, run the
@@ -114,7 +114,7 @@ a fixed-fixed span is 4.7300. So the default column was 3.35 times the shaft it 
 for the 0.5 m, 20 mm screw where the clamped-free shaft whirls at 3389.
 
 What did not move is every ratio in the same tables. The nut-mass drop is a factor applied to the bare
-speed, so "0.2 kg takes 23% off a clamped-free half-metre screw" was right and is still right, and the
+speed, so "0.2 kg takes 22% off a clamped-free half-metre screw" was the right shape and is still, and the
 bearing-stiffness losses are fractions of the same speed for the same reason. What moved is every
 absolute rpm, and the sentences that leaned on them.
 
@@ -131,7 +131,8 @@ conditions, so a wrong coefficient cannot ship again.
 The Limits say the critical speed is the shaft's own first bending mode and ignores the nut's mass. A
 nut is a point mass sitting where the mode is largest, and Rayleigh's quotient for that is
 `omega^2 = omega_0^2 m_eq / (m_eq + M phi^2)`: `m_eq` is the shaft's generalised mass for the mode -
-0.2427 of its own mass for a clamped-free screw, 0.5 for a pinned span - and `phi` is the mode shape
+exactly a quarter of its own mass for a clamped-free screw, half for a pinned span - and `phi` is the
+mode shape
 normalised to 1 at the antinode. So the whole correction is one factor, `1/sqrt(1 + M phi^2/m_eq)`:
 a nut as heavy as the shaft's generalised mass takes 29% off the speed, and three times that halves
 it.
@@ -146,23 +147,61 @@ python3 -c "from screwlab import screw; print(screw.nut_mass_markdown(screw.nut_
 | nut mass | clamped-free, nut at the end | drop | pinned span, nut at mid span | drop |
 | ---: | ---: | ---: | ---: | ---: |
 | 0.00 kg | 3389 rpm | 1.00x | 9514 rpm | 1.00x |
-| 0.05 kg | 3137 rpm | 1.08x | 9151 rpm | 1.04x |
-| 0.10 kg | 2934 rpm | 1.16x | 8826 rpm | 1.08x |
-| 0.20 kg | 2624 rpm | 1.29x | 8267 rpm | 1.15x |
-| 0.50 kg | 2074 rpm | 1.63x | 7070 rpm | 1.35x |
+| 0.05 kg | 3144 rpm | 1.08x | 9151 rpm | 1.04x |
+| 0.10 kg | 2945 rpm | 1.15x | 8826 rpm | 1.08x |
+| 0.20 kg | 2640 rpm | 1.28x | 8267 rpm | 1.15x |
+| 0.50 kg | 2093 rpm | 1.62x | 7070 rpm | 1.35x |
 ```
 
 A 20 mm screw half a metre long is 1.23 kg of steel, so its generalised mass is 0.30 kg clamped-free
-and 0.62 kg pinned: a 0.2 kg nut at the antinode takes 23% off the first and 13% off the second, and
-half a kilogram 39% and 26%. Where the nut sits matters as much as what it weighs - the same 0.2 kg at mid-span of the
-clamped-free screw costs 4% rather than 29%, because the mode is a third of its amplitude there - so
-the number to quote is the worst position, which is what the table gives.
+and 0.62 kg pinned: a 0.2 kg nut at the antinode takes 22% off the first and 13% off the second, and
+half a kilogram 38% and 26%. Where the nut sits matters as much as what it weighs - the same 0.2 kg at
+mid-span of the clamped-free screw costs 3.5% rather than 22%, because the mode is a third of its
+amplitude there - so the number to quote is the worst position, which is what the table gives.
 
 What this is not: Rayleigh with the shaft's own mode shape is an upper bound on the loaded screw's
 whirl speed, because the mass pulls the shape towards itself and this does not let it, so a heavy
 nut's real drop is a little larger than the column says. The nut is a point mass with no rotary
 inertia, so a long nut is no better modelled than a short one, and the bearings' stiffness and any
 lateral load are still absent - a real span on compliant bearings is slower again.
+
+## The bound the nut-mass line was asserting, measured
+
+The Limits say the whirl speed with the nut's mass on it is Rayleigh with the shaft's own mode shape,
+"so it is an upper bound and the true drop is a little larger". That was an assertion: nothing in the
+package could say how much larger. `critical_speed_with_nut_ritz_rpm` is the measurement. The trial
+set is the shaft's first `n_terms` bending modes, each normalised so its square integrates to one, the
+nut is a rank-one mass term `M phi phi^T` on that set, and the smallest eigenvalue of that pencil is
+the first whirl speed. With one term it is the closed form exactly; each added term can only lower the
+answer, which is what makes the gap readable as the bound's own error.
+
+```bash
+python3 -c "from screwlab import screw; print(screw.ritz_markdown(screw.ritz_sweep()))"
+```
+```
+<!-- ritz:start -->
+| nut mass | closed form, one mode | Ritz, 6 modes | how high the bound is |
+| ---: | ---: | ---: | ---: |
+| 0.00 kg | 3389.5 rpm | 3389.5 rpm | -0.00% |
+| 0.10 kg | 2945.3 rpm | 2942.6 rpm | +0.09% |
+| 0.20 kg | 2639.7 rpm | 2633.4 rpm | +0.24% |
+| 0.50 kg | 2093.2 rpm | 2081.1 rpm | +0.58% |
+| 1.00 kg | 1645.3 rpm | 1630.9 rpm | +0.88% |
+<!-- ritz:end -->
+```
+
+At a 0.2 kg nut the answer walks from 2639.67 rpm at one mode to 2633.44 at six, so the closed form is
+0.24% high. The gap grows with the mass - 0.58% at half a kilogram, 0.88% at a kilogram, which is most
+of the shaft - so "a little larger" is right, and it is a little larger in a way that stays under a
+percent for any nut this screw would carry.
+
+One correction came out of building it, and it is in the numbers above rather than behind them: the
+shaft's generalised mass for the clamped-free shape was carried as 0.2427 of the shaft's mass and is
+exactly a quarter. With the old constant the closed form sat *below* the converged value, 2624 rpm
+against 2633, which made it a lower bound while its own docstring called it an upper one. The table in
+the nut-mass section above is regenerated from the corrected constant: the absolute speeds move by
+about half a percent and the drops by a few tenths (a 0.2 kg nut at the antinode is 22% off the
+clamped-free speed, not 23%), and every ordering in that table is unchanged.
 
 ## What the flank angle and the collar cost
 
@@ -292,7 +331,7 @@ divided by the span squared while the mass term is not, which is why it turns ou
 | 30 mm | 9.00e-05 kg m2 | 29445 rpm | -0.07% |
 | 50 mm | 2.50e-04 kg m2 | 29409 rpm | -0.19% |
 
-A 0.2 kg nut on the half-metre clamped-free screw costs 23% of the whirl speed as a mass and 0.19% as
+A 0.2 kg nut on the half-metre clamped-free screw costs 22% of the whirl speed as a mass and 0.19% as
 a disc at a 50 mm radius, which is a nut far wider than this screw's 20 mm; at a plausible 20 mm it is
 0.03%. So the point-mass assumption is safe here, and the reason is dimensional rather than lucky: the
 rotational term carries a `1/L^2` that the mass term does not, so a longer span makes it smaller
@@ -427,7 +466,7 @@ The coupling is real and it is small: a fifth of a percent at 300 mm and a tenth
 sign is the one Rayleigh's bound requires - a shape that is not the true mode can only raise the
 estimate, so the sagged number is the higher one. The reason is that gravity's shape and the first
 bending mode are nearly the same function on a span whose sag is a thousandth of its length, so the
-quotient barely moves. Against the nut's mass, which takes 23% off a clamped-free half-metre screw,
+quotient barely moves. Against the nut's mass, which takes 22% off a clamped-free half-metre screw,
 the sag is nothing.
 
 That is not the machinery being blind. The same quotient run on a shape with a third-mode component
@@ -533,11 +572,13 @@ the answer to "does it hold" is the load, not the reducer.
   is still missing is a real bearing's stiffness as a function of preload, axial load and speed -
   this is one rotational spring at the root, not a bearing pair.
   `critical_speed_with_nut_rpm` carries the nut as a point mass at its position along the span: 0.2 kg
-  at the antinode takes 23% off a clamped-free half-metre screw and 13% off a pinned one. It is
+  at the antinode takes 22% off a clamped-free half-metre screw and 13% off a pinned one. It is
   Rayleigh with the shaft's own mode shape, so it is an upper bound and the true drop is a little
-  larger. The nut's rotary inertia is in the model now (`nut_inertia`, `nut_inertia_kgm2` for a disc)
+  larger - and that "little" is measured in the section above: `critical_speed_with_nut_ritz_rpm` is
+  the same problem solved in six of the shaft's own modes, and the one-mode bound is 0.24% high at a
+  0.2 kg nut, 0.58% at half a kilogram and 0.88% at a kilogram. The nut's rotary inertia is in the model now (`nut_inertia`, `nut_inertia_kgm2` for a disc)
   and the section above prices it: at a 0.2 kg nut it is worth 0.03% of the whirl speed at a 20 mm
-  radius and 0.19% at 50 mm, against the 23% its mass is worth - so the point-mass assumption is safe
+  radius and 0.19% at 50 mm, against the 22% its mass is worth - so the point-mass assumption is safe
   at these sizes, because the rotational term carries a 1/L^2 the mass term does not.
 - **Efficiency is the thread's, and a gearbox multiplies it.** The section above puts a reducer in
   front of the screw: the system back-drives on the product of the two efficiencies, so a 90% gearbox
@@ -550,7 +591,7 @@ the answer to "does it hold" is the load, not the reducer.
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              80 checks, no pytest
+tests/              85 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```
