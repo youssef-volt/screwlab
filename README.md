@@ -304,7 +304,7 @@ section above quotes into something a catalogue can answer: the 40179 N m/rad th
 the clamped speed is a particular radial stiffness at a particular distance between the bearings.
 
 The span does the work, not the bearing. A hundred and twenty millimetres apart, 5.6 MN/m per bearing
-is the tenth-of-a-little support; twenty millimetres apart it takes 200 MN/m, which is not a bearing
+is the tenth-of-the-speed support; twenty millimetres apart it takes 200 MN/m, which is not a bearing
 anyone sells. The 50 mm row is the one to read against the table above: 32 MN/m each is an ordinary
 preloaded pair, and that is the sentence "a properly preloaded pair is a clamp to within a few
 percent" written as a number.
