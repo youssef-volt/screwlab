@@ -249,6 +249,26 @@ check("a light enough load never back-drives through a reducer with a loss torqu
 check("the README quotes the loss-gearbox table the code produces",
       screw.loss_gearbox_markdown(_loss) in _readme)
 
+# --- the sag coupled to the whirl: Rayleigh on the shape the span actually takes ---------------
+_cpl = screw.sag_coupling_sweep()
+check("the Rayleigh routine reproduces the closed-form whirl with the nut, so the control holds",
+      all(abs(screw.critical_speed_straight_rayleigh_rpm(0.020, r["length_m"], 0.2,
+                                                         0.5 * r["length_m"], end_fixed=False)
+              - screw.critical_speed_with_nut_rpm(0.020, r["length_m"], 0.2,
+                                                  0.5 * r["length_m"], end_fixed=False))
+          / r["straight_rpm"] < 1e-3 for r in _cpl), _cpl)
+check("the sagged shape moves the whirl by less than half a percent at every span",
+      all(0.0 < r["difference_pct"] < 0.5 for r in _cpl), _cpl)
+check("and less as the span grows, because the sag is a smaller part of the span",
+      all(a["difference_pct"] > b["difference_pct"] for a, b in zip(_cpl, _cpl[1:])), _cpl)
+_bow = screw._rayleigh_rpm(0.020, 1.5, lambda xi: math.sin(math.pi * xi) + 0.3 * math.sin(3 * math.pi * xi),
+                           0.2, 0.75, False)
+check("a shape that really differs from the mode moves the same routine by 200%, so it is not blind",
+      _bow / _cpl[-1]["straight_rpm"] > 2.5, (_bow, _cpl[-1]["straight_rpm"]))
+check("the README quotes the sag-coupling table",
+      all(line in _readme for line in screw.sag_coupling_markdown(_cpl).splitlines()
+          if line.startswith("|")))
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 

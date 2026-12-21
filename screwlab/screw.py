@@ -206,6 +206,96 @@ def sag_markdown(rows: list[dict]) -> str:
     return "\n".join(out)
 
 
+def _sag_shape(xi, end_fixed: bool) -> float:
+    """The static shape a horizontal span takes under its own weight, normalised to 1 at mid-span.
+
+    Pinned-pinned: ``y ~ x (L^3 - 2 L x^2 + x^3)``. Fixed-fixed: ``y ~ x^2 (L - x)^2``. Both are the
+    beam's own closed forms for a uniform load, so this is the geometry the screw actually has when it
+    is mounted horizontally and before anything turns.
+    """
+    if end_fixed:
+        return 16.0 * xi * xi * (1.0 - xi) ** 2
+    return (16.0 / 5.0) * xi * (1.0 - 2.0 * xi * xi + xi ** 3)
+
+
+def _rayleigh_rpm(nominal_m, length_m, shape, nut_mass_kg, nut_position_m, end_fixed,
+                  E_pa=200.0e9, density=7850.0, samples: int = 2000) -> float:
+    """Rayleigh's quotient for a trial shape given as a function on xi in [0, 1]."""
+    I = shaft_inertia(nominal_m)
+    area = math.pi * nominal_m * nominal_m / 4.0
+    h = 1.0 / samples
+
+    def curv(i):                      # the second derivative at node i, one denominator everywhere
+        if i == 0:
+            return (shape(2 * h) - 2.0 * shape(h) + shape(0.0)) / (h * h)
+        if i == samples:
+            return (shape(1.0) - 2.0 * shape(1.0 - h) + shape(1.0 - 2 * h)) / (h * h)
+        return (shape(i * h + h) - 2.0 * shape(i * h) + shape(i * h - h)) / (h * h)
+
+    num = 0.0
+    den = 0.0
+    for i in range(samples + 1):
+        y = shape(i * h)
+        d2 = curv(i) / (length_m * length_m)
+        weight = 0.5 if i in (0, samples) else 1.0
+        num += weight * E_pa * I * d2 * d2
+        den += weight * density * area * y * y
+    num *= h * length_m
+    den *= h * length_m
+    if nut_mass_kg:
+        xi = 0.5 if nut_position_m is None else nut_position_m / length_m
+        den += nut_mass_kg * shape(xi) ** 2
+    return math.sqrt(num / den) * 60.0 / (2.0 * math.pi)
+
+
+def critical_speed_sagged_rpm(nominal_m: float, length_m: float, nut_mass_kg: float = 0.0,
+                              nut_position_m: float | None = None, end_fixed: bool = False,
+                              E_pa: float = 200.0e9, density: float = 7850.0) -> float:
+    """The whirl speed computed on the shape the screw actually has, sag included.
+
+    The Limits say the whirl is not coupled to the sag. This couples them the only way Rayleigh can:
+    the trial shape is the static sag rather than the straight beam's own mode. Gravity is a constant
+    load, so it does not change the stiffness the shaft sees about its deflected position - what it
+    changes is the shape the mass is distributed over, and that is what a Rayleigh quotient reads.
+    """
+    return _rayleigh_rpm(nominal_m, length_m, lambda xi: _sag_shape(xi, end_fixed),
+                         nut_mass_kg, nut_position_m, end_fixed, E_pa, density)
+
+
+def critical_speed_straight_rayleigh_rpm(nominal_m: float, length_m: float,
+                                         nut_mass_kg: float = 0.0,
+                                         nut_position_m: float | None = None,
+                                         end_fixed: bool = False, E_pa: float = 200.0e9,
+                                         density: float = 7850.0) -> float:
+    """The same quotient with the straight beam's own mode: the control for the sagged number."""
+    return _rayleigh_rpm(nominal_m, length_m, lambda xi: _mode_shape(xi, end_fixed),
+                         nut_mass_kg, nut_position_m, end_fixed, E_pa, density)
+
+
+def sag_coupling_sweep(nominal_m: float = 0.020, spans_m=(0.3, 0.5, 1.0, 1.5),
+                       nut_mass_kg: float = 0.2) -> list[dict]:
+    """Sagged whirl against straight whirl, span by span, with the nut at mid-span."""
+    rows = []
+    for L in spans_m:
+        straight = critical_speed_straight_rayleigh_rpm(nominal_m, L, nut_mass_kg, 0.5 * L,
+                                                       end_fixed=False)
+        sagged = critical_speed_sagged_rpm(nominal_m, L, nut_mass_kg, 0.5 * L, end_fixed=False)
+        sag = sag_deflection(nominal_m, L, False, nut_mass_kg)["total_m"]
+        rows.append({"length_m": L, "sag_mm": 1000.0 * sag,
+                     "straight_rpm": straight, "sagged_rpm": sagged,
+                     "difference_pct": 100.0 * (sagged - straight) / straight,
+                     "span_over_diameter": L / nominal_m})
+    return rows
+
+
+def sag_coupling_markdown(rows) -> str:
+    out = ["| span | sag | whirl, straight shape | whirl, sagged shape | difference |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f m | %.3f mm | %.0f rpm | %.0f rpm | %+.3f%% |" % (
+            r["length_m"], r["sag_mm"], r["straight_rpm"], r["sagged_rpm"], r["difference_pct"]))
+    return "\n".join(out)
+
 def critical_speed_rpm(nominal_m: float, length_m: float, end_fixed: bool = True,
                        E_pa: float = 200.0e9, density: float = 7850.0) -> float:
     """The speed at which the screw whirls, from the shaft's own first bending mode, in rpm.
