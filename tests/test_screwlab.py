@@ -327,6 +327,23 @@ check("the README quotes the bearing-pair tables",
       all(line in _readme for line in
           (screw.span_markdown(_spans) + "\n" + screw.thrust_markdown(_thrust)).splitlines()
           if line.startswith("|")))
+# --- the reducer's loss against speed, which a one-number efficiency cannot express
+_gs = screw.gearbox_speed_rows()
+check("the loss torque starts at its standing value and grows with speed",
+      abs(_gs[0]["loss_nm"] - 0.10) < 1e-12
+      and all(b["loss_nm"] > a["loss_nm"] for a, b in zip(_gs, _gs[1:])), _gs)
+check("so the back-drive boundary falls with speed at a fixed thrust",
+      all(b["mu_boundary"] < a["mu_boundary"] for a, b in zip(_gs, _gs[1:]))
+      and _gs[0]["mu_boundary"] < _gs[0]["thread_self_locking_mu"], _gs)
+check("and every row stays inside the thread's own boundary",
+      all(r["mu_boundary"] is None or r["mu_boundary"] <= r["thread_self_locking_mu"] + 1e-12
+          for r in _gs), _gs)
+_speed_text = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "README.md")).read()
+for _line in screw.gearbox_speed_markdown(_gs).splitlines():
+    if _line.startswith("|"):
+        check("the README quotes the speed-loss table", _line in _speed_text, _line)
+
 
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)

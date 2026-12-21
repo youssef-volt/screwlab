@@ -917,6 +917,58 @@ def gearbox_sweep(nominal_m: float = 0.020, lead_m: float = 0.004,
     return rows
 
 
+def gearbox_loss_at_speed(speed_rpm: float, standing_loss_nm: float = 0.10,
+                          loss_per_rpm_nm: float = 2.0e-5) -> float:
+    """A reducer's loss torque at a speed: what stands still plus what the speed costs.
+
+    The Limits say the gearbox is one efficiency number and that a real one depends on load and speed.
+    The load half is priced in the section above, as a loss torque against the thrust. This is the
+    speed half, and it is the same parameter continued: seal drag and preload are there at any speed,
+    and churning and bearing drag grow with it, so
+
+        T_loss(n) = T_loss,0 + c |n|
+
+    with ``c`` in newton metres per rpm. At 2e-5 a reducer with 0.10 N m standing loss has 0.16 N m at
+    3000 rpm, which is 60% more than it had standing still - and it is the same screw and the same
+    reducer, so the boundary it holds at moves with how fast the motor is turning.
+    """
+    if standing_loss_nm < 0.0 or loss_per_rpm_nm < 0.0:
+        raise ValueError("losses are not negative")
+    return standing_loss_nm + loss_per_rpm_nm * abs(speed_rpm)
+
+
+def gearbox_speed_rows(nominal_m: float = 0.020, lead_m: float = 0.004, thrust_n: float = 2000.0,
+                       speeds_rpm=(0.0, 500.0, 1500.0, 3000.0, 6000.0),
+                       standing_loss_nm: float = 0.10,
+                       loss_per_rpm_nm: float = 2.0e-5) -> list[dict]:
+    """The back-driving boundary at a fixed thrust, against how fast the reducer is turning.
+
+    The section above sweeps the thrust at one loss; this sweeps the loss at one thrust, which is the
+    axis the constant-efficiency rule has nothing to say about at all.
+    """
+    rows = []
+    for n in speeds_rpm:
+        loss = gearbox_loss_at_speed(n, standing_loss_nm, loss_per_rpm_nm)
+        mu_star = back_drive_boundary_mu_with_loss(nominal_m, lead_m, thrust_n,
+                                                   loss_torque_nm=loss)
+        rows.append({"speed_rpm": n, "loss_nm": loss, "mu_boundary": mu_star,
+                     "holds_everywhere": mu_star is None,
+                     "thread_self_locking_mu": math.tan(lead_angle(nominal_m, lead_m))})
+    return rows
+
+
+def gearbox_speed_markdown(rows) -> str:
+    out = ["<!-- speedloss:start -->",
+           "| reducer speed | loss torque | back-drive boundary mu | thread's own boundary |",
+           "| ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        bound = "never back-drives" if r["holds_everywhere"] else "%.4f" % r["mu_boundary"]
+        out.append("| %.0f rpm | %.3f N m | %s | %.4f |" % (
+            r["speed_rpm"], r["loss_nm"], bound, r["thread_self_locking_mu"]))
+    out.append("<!-- speedloss:end -->")
+    return "\n".join(out)
+
+
 def gearbox_markdown(rows) -> str:
     out = ["| gearbox efficiency | thread efficiency, best case | system, best case | back-drive boundary mu | thread's own boundary |",
            "| ---: | ---: | ---: | ---: | ---: |"]
