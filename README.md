@@ -17,7 +17,7 @@ rather than a decimal.
 
 ```sh
 python3 bench.py                          # figures, tables, results/screw.json
-python3 tests/test_screwlab.py            # 70 checks
+python3 tests/test_screwlab.py            # 78 checks
 ```
 
 The check that these are the numbers the current code produces: clone the repository, run the
@@ -229,11 +229,13 @@ stiffer than 40179 N m/rad in rotation, is a clamp to within a few percent - and
 for any reason (a small bearing, a compliant housing, a long overhang) is not, and the table above has
 been quietly assuming it was.
 
-What this does not do: a real ball-screw support is a pair of angular-contact bearings whose stiffness
-is a function of preload, of the axial load and of the speed, and it is axial as well as radial. This
-is one rotational spring at the root, which is the simplest thing that is not the ideal clamp. No
-catalogue number is quoted here because this repository has none, and inventing one would be the
-mistake the table is meant to prevent.
+What this does not do: this is one rotational spring at the root, which is the simplest thing that is
+not the ideal clamp. No catalogue number is quoted here because this repository has none, and
+inventing one would be the mistake the table is meant to prevent. The pair is in the section below,
+built from the geometry (`k_theta = k_r s^2 / 2`) and from the Hertzian load dependence of a point
+contact, with the radial stiffness referred to the preload rather than quoted: what it still does not
+have is the speed dependence of a bearing's stiffness, an axial stiffness to go with the radial one,
+and a housing that is not rigid.
 
 Every table above is computed at one friction coefficient, and a real screw's varies with load,
 speed, lubrication and where along the thread you look. `mu_sweep` prices that:
@@ -275,6 +277,69 @@ rotational term carries a `1/L^2` that the mass term does not, so a longer span 
 still. What this does not fix is the other half of the same sentence - Rayleigh with the shaft's own
 mode shape is an upper bound, and a heavy nut pulls the mode towards itself, so the true drop is a
 little larger than any row here.
+
+## A pair of bearings, and the thrust that takes one out
+
+The support section above prices the end as one rotational spring, and ends by saying what it does not
+do: a real support is a pair of angular-contact bearings, and their stiffness depends on the preload
+and on the axial load the screw is carrying. The geometry of a pair is not a catalogue number, so it
+can be written down. A moment `M` puts `F = M/s` on the two bearings in opposite directions, each
+deflects `F/k_r`, and the slope at the root is that difference over the span:
+
+```bash
+python3 -c "from screwlab import screw; print(screw.span_markdown(screw.span_sweep()))"
+```
+```
+| Span between the bearings (mm) | Radial stiffness per bearing for a 10% loss (N/m) | Radial stiffness per bearing for a 50% loss (N/m) |
+| ---: | ---: | ---: |
+| 20 | 2.01e+08 | 1.57e+07 |
+| 30 | 8.93e+07 | 6.98e+06 |
+| 50 | 3.21e+07 | 2.51e+06 |
+| 80 | 1.26e+07 | 9.82e+05 |
+| 120 | 5.58e+06 | 4.36e+05 |
+```
+
+`k_theta = k_r s^2 / 2`, and the span is squared. That is what turns the abstract stiffness the
+section above quotes into something a catalogue can answer: the 40179 N m/rad that costs a tenth of
+the clamped speed is a particular radial stiffness at a particular distance between the bearings.
+
+The span does the work, not the bearing. A hundred and twenty millimetres apart, 5.6 MN/m per bearing
+is the tenth-of-a-little support; twenty millimetres apart it takes 200 MN/m, which is not a bearing
+anyone sells. The 50 mm row is the one to read against the table above: 32 MN/m each is an ordinary
+preloaded pair, and that is the sentence "a properly preloaded pair is a clamp to within a few
+percent" written as a number.
+
+Then the thrust. A preloaded pair shares it - the bearing facing the load takes `F_p + F/2`, the other
+`F_p - F/2` - and a point contact stiffens as the load to a third. Set the pair so that unloaded it is
+exactly the tenth-of-the-speed support, and put the working thrust through it:
+
+```bash
+python3 -c "from screwlab import screw; print(screw.thrust_markdown(screw.thrust_sweep()))"
+```
+```
+| Thrust / preload | Bearings carrying it | Pair stiffness, of unloaded | Critical speed | of the unloaded pair | of the clamped speed |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.0 | 2 | 1.000 | 34252 rpm | +0.0% | 0.900 |
+| 0.5 | 2 | 0.993 | 34229 rpm | -0.1% | 0.899 |
+| 1.0 | 2 | 0.969 | 34149 rpm | -0.3% | 0.897 |
+| 1.5 | 2 | 0.918 | 33963 rpm | -0.8% | 0.892 |
+| 2.0 | 1 | 0.630 | 32487 rpm | -5.2% | 0.854 |
+| 2.5 | 1 | 0.655 | 32658 rpm | -4.7% | 0.858 |
+```
+
+Two things happen and only the second is obvious. While both bearings carry load the pair **softens**:
+3% at a thrust equal to the preload, 8% at one and a half, because the Hertz stiffness is concave -
+the bearing that gains load carries less extra stiffness than the one that gives it up. At twice the
+preload the second bearing lets go altogether and the pair loses a third of its stiffness in one step,
+and past that it stiffens again on the one bearing left, which is now carrying everything.
+
+What the whirl speed says about that is the part worth keeping. It falls 5% when the pair loses a
+third of its stiffness, because this support sits above the pivot and the curve is flat out there -
+the whirl speed is the wrong instrument for noticing a bearing that has come off its preload, and the
+stiffness is the number that moves. The design rule is in the table all the same: preload at least
+half the working thrust, or the pair that was sized is not the pair that is there.
+
+![What a pair of bearings costs, in span and in preload](figures/bearing_pair.png)
 
 ## The lateral load the Limits said was missing
 
@@ -453,7 +518,7 @@ the answer to "does it hold" is the load, not the reducer.
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              70 checks, no pytest
+tests/              78 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```

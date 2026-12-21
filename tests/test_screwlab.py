@@ -269,6 +269,37 @@ check("the README quotes the sag-coupling table",
       all(line in _readme for line in screw.sag_coupling_markdown(_cpl).splitlines()
           if line.startswith("|")))
 
+# --- the end support as a pair of bearings ----------------------------------
+# two springs a span apart, deflected by a moment: the slope at the root, summed by hand
+_s, _kr, _m = 0.050, 3.2e7, 250.0
+_force = _m / _s                                   # the couple the moment puts on the bearings
+_slope = 2.0 * (_force / _kr) / _s                 # both deflections over the span
+check("a pair's tilt stiffness is the two bearings summed by hand",
+      abs(screw.bearing_pair_tilt_stiffness(_kr, _s) - _m / _slope) / (_m / _slope) < 1e-12,
+      (screw.bearing_pair_tilt_stiffness(_kr, _s), _m / _slope))
+check("a pair with no thrust on it is the pair with no load in it",
+      abs(screw.bearing_pair_loaded_tilt_stiffness(1.0, 0.0, _s, _kr)
+          - screw.bearing_pair_tilt_stiffness(_kr, _s)) < 1e-9)
+check("a Hertzian contact stiffens as the load to a third",
+      abs(screw.bearing_radial_stiffness(8.0, 1.0, _kr) / _kr - 2.0) < 1e-12)
+check("at twice the preload the second bearing carries nothing at all",
+      abs(screw.bearing_pair_loaded_tilt_stiffness(1.0, 2.0, _s, _kr)
+          - 0.25 * _s * _s * screw.bearing_radial_stiffness(2.0, 1.0, _kr)) < 1e-9)
+_spans = screw.span_sweep()
+check("twice the span needs a quarter of the radial stiffness, which is the whole point of a pair",
+      abs(_spans[0]["radial_10"] / _spans[2]["radial_10"] - 6.25) < 1e-9, _spans[0]["radial_10"])
+check("the pair's stiffness goes into the whirl model the support section already had",
+      abs(screw.bearing_stiffness_sweep(stiffnesses=(40000.0,))[0]["critical_rpm"]
+          - screw.critical_speed_with_bearing_rpm(0.020, 0.5, 40000.0)) < 1e-9)
+_thrust = screw.thrust_sweep()
+check("a thrust equal to the preload softens the pair, and twice the preload takes a bearing out",
+      _thrust[2]["stiffness_ratio"] < 1.0 and _thrust[4]["stiffness_ratio"] < 0.7
+      and _thrust[4]["bearings_loaded"] == 1, _thrust[4])
+check("the README quotes the bearing-pair tables",
+      all(line in _readme for line in
+          (screw.span_markdown(_spans) + "\n" + screw.thrust_markdown(_thrust)).splitlines()
+          if line.startswith("|")))
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 

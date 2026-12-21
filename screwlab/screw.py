@@ -573,6 +573,147 @@ def bearing_markdown(rows) -> str:
     return "\n".join(out)
 
 
+# --- the support as a pair of bearings, not one spring ----------------------
+
+#: a Hertzian point contact stiffens as the load to a third: k = k_ref (F / F_ref)^(1/3)
+HERTZ_EXPONENT = 1.0 / 3.0
+
+
+def bearing_pair_tilt_stiffness(radial_n_m: float, span_m: float) -> float:
+    """Two bearings a span apart, as one rotational spring at the root, N m/rad.
+
+    A moment ``M`` about the shaft axis puts ``F = M / s`` on the two bearings in opposite
+    directions; each deflects ``F / k_r``; the slope of the shaft at the support is the difference
+    of those deflections over the span, ``2 M / (k_r s^2)``, so
+
+        k_theta = k_r s^2 / 2.
+
+    The span enters squared, which is the whole point of a pair: doubling the distance between the
+    bearings quarters the radial stiffness each one has to have.
+    """
+    if radial_n_m <= 0.0 or span_m <= 0.0:
+        raise ValueError("a bearing pair needs a stiffness and a span")
+    return radial_n_m * span_m * span_m / 2.0
+
+
+def bearing_radial_stiffness(load_n: float, ref_load_n: float, ref_stiffness_n_m: float) -> float:
+    """The Hertzian radial stiffness of one bearing at a load, ``k_ref (F / F_ref)^(1/3)``."""
+    if load_n < 0.0:
+        raise ValueError("a bearing cannot carry less than nothing")
+    if ref_load_n <= 0.0 or ref_stiffness_n_m <= 0.0:
+        raise ValueError("the reference point needs a load and a stiffness")
+    return ref_stiffness_n_m * (load_n / ref_load_n) ** HERTZ_EXPONENT
+
+
+def bearing_pair_loaded_tilt_stiffness(preload_n: float, thrust_n: float, span_m: float,
+                                       radial_at_preload_n_m: float) -> float:
+    """The pair's tilt stiffness with a thrust on it, N m/rad.
+
+    A preloaded pair shares the working thrust: the bearing facing it takes ``F_p + F/2`` and the
+    other ``F_p - F/2``, and once ``F > 2 F_p`` the second one is off its preload and carries
+    nothing. Each bearing's stiffness follows the load through the Hertz exponent, so
+
+        k_theta = (s^2 / 4) [ k(F_p + F/2) + k(F_p - F/2) ],
+
+    with the second term dropped when the load would be negative. At ``F = 0`` this is exactly
+    :func:`bearing_pair_tilt_stiffness`, which is the check on the two forms agreeing.
+    """
+    if preload_n <= 0.0:
+        raise ValueError("a preloaded pair has a preload")
+    half = 0.5 * abs(thrust_n)
+    loaded = bearing_radial_stiffness(preload_n + half, preload_n, radial_at_preload_n_m)
+    other_load = preload_n - half
+    unloaded = (bearing_radial_stiffness(other_load, preload_n, radial_at_preload_n_m)
+                if other_load > 0.0 else 0.0)
+    return 0.25 * span_m * span_m * (loaded + unloaded)
+
+
+#: the loss fractions the support section quotes, and the pair's spans
+LOSS_FRACTIONS = (0.10, 0.50)
+PAIR_SPANS_MM = (20.0, 30.0, 50.0, 80.0, 120.0)
+
+
+def span_sweep(nominal_m: float = 0.020, length_m: float = 0.5,
+               spans_mm=PAIR_SPANS_MM, losses=LOSS_FRACTIONS) -> list[dict]:
+    """What a pair's span has to be, in radial stiffness per bearing, for a given whirl loss.
+
+    The support table above quotes the tilt stiffness a screw needs - 40179 N m/rad for a tenth of
+    the clamped speed on this one. A pair turns that into something a catalogue can answer: the
+    radial stiffness each bearing has to have at a given distance between them.
+    """
+    rows = []
+    for span_mm in spans_mm:
+        span_m = span_mm / 1000.0
+        row = {"span_mm": span_mm}
+        for loss in losses:
+            k_tilt = stiffness_for_loss(nominal_m, length_m, loss)
+            row["tilt_%d" % round(loss * 100)] = k_tilt
+            row["radial_%d" % round(loss * 100)] = 2.0 * k_tilt / (span_m * span_m)
+        rows.append(row)
+    return rows
+
+
+def span_markdown(rows, losses=LOSS_FRACTIONS) -> str:
+    head = ["| Span between the bearings (mm) |"]
+    rule = ["| ---: |"]
+    for loss in losses:
+        head.append(" Radial stiffness per bearing for a %d%% loss (N/m) |" % round(loss * 100))
+        rule.append(" ---: |")
+    out = ["".join(head), "".join(rule)]
+    for r in rows:
+        cells = ["| %g" % r["span_mm"]]
+        for loss in losses:
+            cells.append(" | %.3g" % r["radial_%d" % round(loss * 100)])
+        cells.append(" |")
+        out.append("".join(cells))
+    return "\n".join(out)
+
+
+#: thrust over preload, at and past the point where the second bearing lets go
+THRUST_RATIOS = (0.0, 0.5, 1.0, 1.5, 2.0, 2.5)
+#: the preload the sweep carries; only its ratio to the thrust is physical, because the stiffness
+#: is referred to the preload itself, so any value gives the same table
+UNIT_PRELOAD_N = 1.0
+
+
+def thrust_sweep(nominal_m: float = 0.020, length_m: float = 0.5, span_m: float = 0.050,
+                 loss_fraction: float = 0.10, ratios=THRUST_RATIOS) -> list[dict]:
+    """The whirl speed of a preloaded pair against the thrust it is carrying.
+
+    The pair is set so that unloaded it is exactly the support that costs a tenth of the clamped
+    speed - the number the section above quotes - and then the working thrust is put through it.
+    Nothing here needs a catalogue: the reference is the repository's own loss point, and what is
+    swept is the load, not the bearing.
+    """
+    k_tilt = stiffness_for_loss(nominal_m, length_m, loss_fraction)
+    radial = 2.0 * k_tilt / (span_m * span_m)
+    preload = UNIT_PRELOAD_N
+    clamped = critical_speed_rpm(nominal_m, length_m, True)
+    rows = []
+    for ratio in ratios:
+        thrust = ratio * preload
+        k = bearing_pair_loaded_tilt_stiffness(preload, thrust, span_m, radial)
+        f = critical_speed_with_bearing_rpm(nominal_m, length_m, k)
+        rows.append({"thrust_over_preload": ratio, "tilt_nm_per_rad": k,
+                     "stiffness_ratio": k / k_tilt, "critical_rpm": f,
+                     "speed_ratio": f / clamped,
+                     "speed_of_unloaded_pct": 100.0 * (f / critical_speed_with_bearing_rpm(
+                         nominal_m, length_m, k_tilt) - 1.0),
+                     "bearings_loaded": 2 if ratio < 2.0 else 1})
+    return rows
+
+
+def thrust_markdown(rows) -> str:
+    out = ["| Thrust / preload | Bearings carrying it | Pair stiffness, of unloaded |"
+           " Critical speed | of the unloaded pair | of the clamped speed |",
+           "| ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.1f | %d | %.3f | %.0f rpm | %+.1f%% | %.3f |" % (
+            r["thrust_over_preload"], r["bearings_loaded"], r["stiffness_ratio"],
+            r["critical_rpm"], r["speed_of_unloaded_pct"], r["speed_ratio"]))
+    return "\n".join(out)
+
+
 def system_efficiency(nominal_m: float, lead_m: float, mu: float, gear_efficiency: float = 1.0,
                       thrust_n: float = 1.0, flank_deg: float = 0.0) -> float:
     """What reaches the load out of what the motor puts in, thread and gearbox together.

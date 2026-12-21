@@ -5,6 +5,8 @@ import os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
+import numpy as np
 
 from screwlab import screw
 
@@ -158,6 +160,39 @@ def thread_markdown(rep):
     return "\n".join(lines)
 
 
+def write_pair_figure(spans, thrust):
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.0))
+    span = np.array([r["span_mm"] for r in spans], dtype=float)
+    for loss, colour in ((10, "#1a5fb4"), (50, "#b3261e")):
+        radial = np.array([r["radial_%d" % loss] for r in spans], dtype=float)
+        axes[0].loglog(span, radial, "o-", color=colour, lw=1.4, ms=4,
+                       label="%d%% of the clamped speed" % loss)
+    axes[0].set_xticks(span)
+    axes[0].set_xticklabels(["%g" % v for v in span])
+    axes[0].xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    axes[0].set_xlabel("span between the bearings, mm")
+    axes[0].set_ylabel("radial stiffness per bearing, N/m")
+    axes[0].set_title("the span is squared: a wider pair needs softer bearings")
+    axes[0].legend(fontsize=8, frameon=False)
+    axes[0].grid(alpha=0.3, which="both")
+
+    ratio = [r["thrust_over_preload"] for r in thrust]
+    axes[1].plot(ratio, [100.0 * r["stiffness_ratio"] for r in thrust], "o-",
+                 color="#26a269", lw=1.4, ms=4, label="pair tilt stiffness")
+    axes[1].plot(ratio, [100.0 * r["speed_ratio"] / thrust[0]["speed_ratio"] for r in thrust], "s-",
+                 color="#1a5fb4", lw=1.4, ms=4, label="whirl speed")
+    axes[1].axvline(2.0, color="0.5", ls=":", lw=1)
+    axes[1].text(2.03, 70, "second bearing\nunloads", fontsize=8, color="0.4")
+    axes[1].set_xlabel("thrust / preload")
+    axes[1].set_ylabel("of the unloaded pair, %")
+    axes[1].set_title("a thrust softens the pair, then takes a bearing out")
+    axes[1].legend(fontsize=8, frameon=False)
+    axes[1].grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG, "bearing_pair.png"), dpi=140)
+    plt.close(fig)
+
+
 def main():
     os.makedirs(RES, exist_ok=True)
     sweep = screw.lead_angle_sweep()
@@ -167,7 +202,11 @@ def main():
     write_thread_figure(thread)
     gear = screw.gearbox_sweep()
     loss_gear = screw.loss_gearbox_sweep()
+    spans = screw.span_sweep()
+    thrust = screw.thrust_sweep()
+    write_pair_figure(spans, thrust)
     rep = {"case": case, "lead_angle": sweep, "thread": thread,
+           "bearing_pair_spans": spans, "bearing_pair_thrust": thrust,
            "friction_table": friction_table(), "length_table": length_table(),
            "mu_sweep": screw.mu_sweep(), "gearbox": gear,
            "loss_gearbox": loss_gear}
@@ -186,6 +225,10 @@ def main():
     print(screw.gearbox_markdown(gear))
     print()
     print(screw.loss_gearbox_markdown(loss_gear))
+    print()
+    print(screw.span_markdown(spans))
+    print()
+    print(screw.thrust_markdown(thrust))
     print()
     print("case:", {k: (round(v, 4) if isinstance(v, float) else v) for k, v in case.items()})
     return rep
