@@ -905,6 +905,135 @@ MOTOR_RESISTANCE_OHM = 1.0
 MOTOR_NO_LOAD_A = 0.50
 
 
+#: the rotor inertia the coupling section assumes, kg m^2. Nothing in this repository measures a
+#: motor, so this is a NEMA-23 class rotor and it is an assumption, not a part.
+MOTOR_ROTOR_INERTIA_KGM2 = 1.0e-4
+#: steel, for the screw's own mass inertia
+SCREW_DENSITY_KG_M3 = 7850.0
+
+
+def screw_mass_inertia_kgm2(nominal_m: float = 0.020, length_m: float = 1.5,
+                            density_kg_m3: float = SCREW_DENSITY_KG_M3) -> float:
+    """The screw's own mass moment of inertia about its axis, kg m^2, as a solid rod."""
+    if nominal_m <= 0.0 or length_m <= 0.0:
+        raise ValueError("a screw needs a positive diameter and length")
+    r = 0.5 * nominal_m
+    mass = density_kg_m3 * math.pi * r * r * length_m
+    return 0.5 * mass * r * r
+
+
+def drive_natural_hz(k_coupling_nm_per_rad: float, j_motor_kgm2: float,
+                     j_screw_kgm2: float) -> float:
+    """Torsional natural frequency of two inertias joined by a spring, in Hz.
+
+    ``omega = sqrt(k (1/J_m + 1/J_s))``. The coupling the Limits say is missing is exactly this
+    spring: everything on the drive side is rigid and everything on the screw side is rigid, and the
+    one element that is neither is the part nobody put in the model.
+    """
+    if k_coupling_nm_per_rad <= 0.0 or j_motor_kgm2 <= 0.0 or j_screw_kgm2 <= 0.0:
+        raise ValueError("a coupling needs a positive stiffness and two positive inertias")
+    return math.sqrt(k_coupling_nm_per_rad * (1.0 / j_motor_kgm2 + 1.0 / j_screw_kgm2)) / (2.0 * math.pi)
+
+
+def coupling_step_amplification(damping_ratio: float) -> float:
+    """Peak shaft torque over the applied step torque, for a torque step on one inertia.
+
+    The closed form for a second-order system: ``1 + exp(-pi zeta / sqrt(1 - zeta^2))``, which is 2
+    for no damping - the coupling carries twice the torque it is being asked to carry - and falls to
+    1 as the damping grows. This is what a coupling does that a single-efficiency chain cannot: it
+    turns a steady torque into a peak.
+    """
+    if damping_ratio < 0.0:
+        raise ValueError("a damping ratio is not negative")
+    if damping_ratio == 0.0:
+        return 2.0
+    if damping_ratio >= 1.0:
+        return 1.0
+    return 1.0 + math.exp(-math.pi * damping_ratio / math.sqrt(1.0 - damping_ratio * damping_ratio))
+
+
+def coupling_rows(ks=(50.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0), nominal_m: float = 0.020,
+                  length_m: float = 0.5, j_motor_kgm2: float = MOTOR_ROTOR_INERTIA_KGM2,
+                  whirl_rpm: float = None, step_nm: float = 5.0) -> list[dict]:
+    """What a coupling between the motor and the screw costs, and whether it can reach the whirl.
+
+    The Limits end by saying a coupling is not modelled. It is a torsional spring between the motor's
+    rotor and the screw, so it does two things: it sets a natural frequency for the driveline, and it
+    turns a torque step into a peak the shaft has to carry. The second is priced against the step the
+    motor can make, and the first against the whirl speed, which is the one frequency this screw
+    already has.
+    """
+    j_screw = screw_mass_inertia_kgm2(nominal_m, length_m)
+    rows = []
+    for k in ks:
+        f = drive_natural_hz(k, j_motor_kgm2, j_screw)
+        row = {"k_nm_per_rad": k, "natural_hz": f, "j_motor_kgm2": j_motor_kgm2,
+               "j_screw_kgm2": j_screw, "step_nm": step_nm,
+               "peak_nm": step_nm * coupling_step_amplification(0.0),
+               "peak_damped_nm": step_nm * coupling_step_amplification(0.05),
+               "rpm_equivalent": 60.0 * f}
+        if whirl_rpm:
+            row["whirl_rpm"] = whirl_rpm
+            # the stiffness that would put the driveline's own frequency on the whirl speed
+            row["k_at_whirl_nm_per_rad"] = (j_motor_kgm2 * j_screw / (j_motor_kgm2 + j_screw)
+                                            * (2.0 * math.pi * whirl_rpm / 60.0) ** 2)
+        rows.append(row)
+    return rows
+
+
+def coupling_step_sim(k_coupling_nm_per_rad: float, j_motor_kgm2: float, j_screw_kgm2: float,
+                      step_nm: float = 5.0, damping_ratio: float = 0.0,
+                      steps_per_cycle: int = 400) -> dict:
+    """The same step, integrated instead of read off a formula: a control for the closed form.
+
+    Two inertias joined by a spring and a damper, the motor given a torque step and the screw free.
+    The shaft torque is ``k (theta_m - theta_s) + c (omega_m - omega_s)`` and it settles on the share
+    of the step the screw's own inertia carries, ``T step J_s / (J_m + J_s)``, so the peak against
+    that steady value is the amplification the closed form predicts. A formula that cannot be made to
+    move is not a check, so this is the one that can.
+    """
+    f = drive_natural_hz(k_coupling_nm_per_rad, j_motor_kgm2, j_screw_kgm2)
+    omega_n = 2.0 * math.pi * f
+    c = 2.0 * damping_ratio * math.sqrt(k_coupling_nm_per_rad
+                                        * j_motor_kgm2 * j_screw_kgm2
+                                        / (j_motor_kgm2 + j_screw_kgm2))
+    dt = 1.0 / (f * steps_per_cycle)
+    t_end = 6.0 / f
+    n = int(t_end / dt)
+    tm, ts = 0.0, 0.0
+    wm, ws = 0.0, 0.0
+    peak = 0.0
+    zeros = []
+    prev = 0.0
+    for _ in range(n):
+        shaft = k_coupling_nm_per_rad * (tm - ts) + c * (wm - ws)
+        if shaft > peak:
+            peak = shaft
+        if prev != 0.0 and shaft * prev < 0.0:
+            zeros.append(len(zeros))
+        prev = shaft
+        am = (step_nm - shaft) / j_motor_kgm2
+        a_s = shaft / j_screw_kgm2
+        wm += am * dt
+        ws += a_s * dt
+        tm += wm * dt
+        ts += ws * dt
+    steady = step_nm * j_screw_kgm2 / (j_motor_kgm2 + j_screw_kgm2)
+    return {"natural_hz": f, "peak_nm": peak, "steady_nm": steady,
+            "amplification": peak / steady if steady else None,
+            "zero_crossings": len(zeros)}
+
+
+def coupling_markdown(rows) -> str:
+    out = ["| coupling stiffness | driveline frequency | as rpm | peak torque on a 5 N m step, no damping | with 5% damping |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.0f N m/rad | %.0f Hz | %.0f rpm | %.1f N m | %.1f N m |" % (
+            r["k_nm_per_rad"], r["natural_hz"], r["rpm_equivalent"], r["peak_nm"],
+            r["peak_damped_nm"]))
+    return "\n".join(out)
+
+
 def motor_efficiency(torque_nm: float, speed_rad_s: float, kt: float = MOTOR_KT_NM_PER_A,
                      resistance_ohm: float = MOTOR_RESISTANCE_OHM,
                      no_load_a: float = MOTOR_NO_LOAD_A) -> dict:

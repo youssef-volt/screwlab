@@ -382,6 +382,28 @@ check("the README quotes the motor table the code produces",
                                     "README.md")).read()
           for line in screw.motor_markdown(_motor_rows).splitlines() if line.startswith("|")))
 
+# --- the coupling the Limits said was missing ---------------------------------------------
+_cpl = screw.coupling_rows(whirl_rpm=screw.critical_speed_rpm(0.020, 0.5))
+check("a step through a coupling carries twice the steady shaft torque with no damping",
+      abs(screw.coupling_step_amplification(0.0) - 2.0) < 1e-12)
+check("and five per cent of damping takes it to 1.85",
+      abs(screw.coupling_step_amplification(0.05) - 1.85) < 0.01,
+      screw.coupling_step_amplification(0.05))
+_sim = [screw.coupling_step_sim(r["k_nm_per_rad"], r["j_motor_kgm2"], r["j_screw_kgm2"])
+        for r in (_cpl[1], _cpl[3])]
+check("the integrated step gives the closed form's amplification at two stiffnesses",
+      all(abs(r["amplification"] - 2.0) < 0.01 for r in _sim),
+      [(r["amplification"], r["natural_hz"]) for r in _sim])
+check("even the softest coupling rings more than twice as fast as the screw whirls",
+      min(r["natural_hz"] for r in _cpl) > 2.0 * screw.critical_speed_rpm(0.020, 0.5) / 60.0,
+      (min(r["natural_hz"] for r in _cpl), screw.critical_speed_rpm(0.020, 0.5) / 60.0))
+check("and putting the resonance on the whirl would take a coupling under ten newton-metres per radian",
+      _cpl[0]["k_at_whirl_nm_per_rad"] < 10.0, _cpl[0]["k_at_whirl_nm_per_rad"])
+check("the README quotes the coupling table the code produces",
+      all(line in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                    "README.md")).read()
+          for line in screw.coupling_markdown(_cpl).splitlines() if line.startswith("|")))
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 

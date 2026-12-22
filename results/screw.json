@@ -657,5 +657,79 @@
    "no_load_w": 23.56194490192345,
    "current_a": 33.833333333333336
   }
+ ],
+ "coupling": [
+  {
+   "k_nm_per_rad": 50.0,
+   "natural_hz": 182.22932413627757,
+   "j_motor_kgm2": 0.0001,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "step_nm": 5.0,
+   "peak_nm": 10.0,
+   "peak_damped_nm": 9.272339465033783,
+   "rpm_equivalent": 10933.759448176654,
+   "whirl_rpm": 3389.4739425153352,
+   "k_at_whirl_nm_per_rad": 4.805024138205203
+  },
+  {
+   "k_nm_per_rad": 100.0,
+   "natural_hz": 257.71118165560654,
+   "j_motor_kgm2": 0.0001,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "step_nm": 5.0,
+   "peak_nm": 10.0,
+   "peak_damped_nm": 9.272339465033783,
+   "rpm_equivalent": 15462.670899336392,
+   "whirl_rpm": 3389.4739425153352,
+   "k_at_whirl_nm_per_rad": 4.805024138205203
+  },
+  {
+   "k_nm_per_rad": 300.0,
+   "natural_hz": 446.3688603061229,
+   "j_motor_kgm2": 0.0001,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "step_nm": 5.0,
+   "peak_nm": 10.0,
+   "peak_damped_nm": 9.272339465033783,
+   "rpm_equivalent": 26782.131618367373,
+   "whirl_rpm": 3389.4739425153352,
+   "k_at_whirl_nm_per_rad": 4.805024138205203
+  },
+  {
+   "k_nm_per_rad": 1000.0,
+   "natural_hz": 814.9543125251195,
+   "j_motor_kgm2": 0.0001,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "step_nm": 5.0,
+   "peak_nm": 10.0,
+   "peak_damped_nm": 9.272339465033783,
+   "rpm_equivalent": 48897.258751507165,
+   "whirl_rpm": 3389.4739425153352,
+   "k_at_whirl_nm_per_rad": 4.805024138205203
+  },
+  {
+   "k_nm_per_rad": 3000.0,
+   "natural_hz": 1411.5422751408726,
+   "j_motor_kgm2": 0.0001,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "step_nm": 5.0,
+   "peak_nm": 10.0,
+   "peak_damped_nm": 9.272339465033783,
+   "rpm_equivalent": 84692.53650845235,
+   "whirl_rpm": 3389.4739425153352,
+   "k_at_whirl_nm_per_rad": 4.805024138205203
+  },
+  {
+   "k_nm_per_rad": 10000.0,
+   "natural_hz": 2577.111816556065,
+   "j_motor_kgm2": 0.0001,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "step_nm": 5.0,
+   "peak_nm": 10.0,
+   "peak_damped_nm": 9.272339465033783,
+   "rpm_equivalent": 154626.70899336392,
+   "whirl_rpm": 3389.4739425153352,
+   "k_at_whirl_nm_per_rad": 4.805024138205203
+  }
  ]
 }
