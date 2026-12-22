@@ -443,24 +443,29 @@ check("the README quotes the misalignment tables",
 # --- the bearing: a rating, a life, and the duty a rotating load really is ---------------
 _rows_b = screw.bearing_life_rows(speed_rpm=3000.0)
 check("a load equal to the rating gives exactly one million revolutions",
-      abs(screw.bearing_life_mrev(14.8e3, 14.8e3) - 1.0) < 1e-12)
+      abs(screw.bearing_life_mrev(9.95e3, 9.95e3) - 1.0) < 1e-12)
 check("and the life is the cube of the rating over the load",
-      abs(screw.bearing_life_mrev(14.8e3, 3.7e3) - 64.0) < 1e-9)
+      abs(screw.bearing_life_mrev(9.95e3, 2.4875e3) - 64.0) < 1e-9)
+check("the default bearing is the 17 mm 6203, not a 25 mm bore on an 18 mm journal",
+      screw.BEARING_6203["bore_mm"] == 17.0 and _rows_b[0]["static_safety"] > 400.0)
 check("a steady load has an equivalent equal to itself",
       abs(screw.rotating_load_equivalent_n(120.0, 0.0) - 120.0) < 1e-12)
-check("a load swinging from nothing to twice its mean is 2.5^(1/3) times that mean",
+check("a magnitude swinging from nothing to twice its mean is 2.5^(1/3) times that mean",
       abs(screw.rotating_load_equivalent_n(100.0, 100.0) - 100.0 * 2.5 ** (1.0 / 3.0)) < 1e-9)
-check("so reading it as a steady load at the mean overstates the life by 2.50, on every row",
-      all(abs(r["overstated_by"] - 2.5) < 1e-9 for r in _rows_b),
-      ["%.6f" % r["overstated_by"] for r in _rows_b])
-_last = _rows_b[-1]
 check("half a millimetre is the 231 N the misalignment section reports",
-      abs(_last["peak_n"] - 231.0) < 1.0, "%.1f N" % _last["peak_n"])
-check("and the static safety there is the 7.8 kN rating over that force",
-      abs(_last["static_safety"] - 7.8e3 / _last["peak_n"]) < 1e-9,
-      "%.1f" % _last["static_safety"])
+      abs(_rows_b[-1]["force_n"] - 231.0) < 1.0, "%.1f N" % _rows_b[-1]["force_n"])
+check("the catalogue life is (C/P)^3 hours at the force itself, with no cube-mean reduction",
+      abs(_rows_b[-1]["life_catalogue_h"]
+          - screw.bearing_life_h(9.95e3, _rows_b[-1]["force_n"], 3000.0)) < 1e-6,
+      "%.3g h" % _rows_b[-1]["life_catalogue_h"])
+check("and the static safety there is the 4.75 kN rating over that force",
+      abs(_rows_b[-1]["static_safety"] - 4.75e3 / _rows_b[-1]["force_n"]) < 1e-9,
+      "%.1f" % _rows_b[-1]["static_safety"])
 check("the README quotes the bearing table, row for row",
       screw.bearing_life_markdown(_rows_b) in open(os.path.join(
+          os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
+check("the README does not call the 6205 the bearing this shaft runs in",
+      "the 6205 is the bearing this screw" not in open(os.path.join(
           os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
 
 check("the README states the number of checks this file runs",

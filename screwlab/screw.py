@@ -1350,10 +1350,15 @@ def misalignment_rows(offsets_mm=MISALIGNMENT_MM, radial_n_per_m: float = 1.0e5,
     return rows
 
 
-#: A bearing's numbers, and only its numbers: SKF's product page for the 6205, a 25 mm bore deep
-#: groove ball bearing - basic dynamic load rating, basic static load rating, fatigue load limit.
-#: Nothing here is measured, and the X and Y factors that combine thrust with radial load are not in
-#: this package, so the life below is the radial half of the duty alone.
+#: A bearing's numbers, and only its numbers: SKF's product pages for the 6203 (17 mm bore) and the
+#: 6205 (25 mm bore) - basic dynamic load rating, basic static load rating, fatigue load limit.
+#:
+#: The 6203 is the one used below, because it is the nearest standard bore a journal on this screw
+#: could be turned to: the screw's mean diameter is 18 mm, 17 mm is a catalogue bore and 18 mm is not.
+#: Which journal the design actually has is a decision this package does not make - the point of
+#: carrying two parts is that every life here scales as C^3, so the rating is the whole of the
+#: difference and the reader can put their own part in.
+BEARING_6203 = {"C_n": 9.95e3, "C0_n": 4.75e3, "Pu_n": 0.2e3, "bore_mm": 17.0}
 BEARING_6205 = {"C_n": 14.8e3, "C0_n": 7.8e3, "Pu_n": 0.335e3, "bore_mm": 25.0}
 
 
@@ -1378,8 +1383,13 @@ def rotating_load_equivalent_n(mean_n: float, amplitude_n: float) -> float:
         P_eff = (a^3 + 1.5 a b^2)^(1/3)
 
     which for a load swinging between nothing and twice its mean (a = b) is 2.5^(1/3) = 1.357 times
-    the mean. A misalignment force rotates with the shaft, so this is the rule that applies to it and
-    the mean is not.
+    the mean, and 2.5 times the life read at that mean.
+
+    It applies to a load whose *magnitude* varies round the revolution. A parallel offset across a
+    coupling does not: it leaves a force of constant magnitude that rotates with the shaft, so every
+    point on the inner race sits at a fixed distance from it - a point load rather than a
+    circumferential one - and there is no cube-mean to take. The catalogue life at that magnitude is
+    the conservative reading, because the standard formula assumes the whole race carries the load.
     """
     if mean_n < 0.0 or amplitude_n < 0.0:
         raise ValueError("loads are not negative")
@@ -1398,35 +1408,27 @@ def bearing_life_rows(offsets_mm=MISALIGNMENT_MM, radial_n_per_m: float = 1.0e5,
     The thrust path is not in it, because this package has no X and Y factors; adding it would only
     shorten every number here.
     """
-    bearing = bearing or BEARING_6205
+    bearing = bearing or BEARING_6203
     rows = []
     for mm in offsets_mm:
         base = [r for r in misalignment_rows(offsets_mm=(mm,), radial_n_per_m=radial_n_per_m,
                                              thrust_n=thrust_n, whirl_rpm=whirl_rpm,
                                              speed_rpm=speed_rpm)][0]
-        peak = base["magnified_force_n"]
-        # the load swings from nothing to its peak once per revolution, so the mean is half the peak
-        mean = 0.5 * peak
-        equivalent = rotating_load_equivalent_n(mean, mean)
-        rows.append({"offset_mm": mm, "peak_n": peak, "mean_n": mean,
-                     "equivalent_n": equivalent,
-                     "life_rotating_h": bearing_life_h(bearing["C_n"], equivalent, speed_rpm),
-                     "life_read_as_mean_h": bearing_life_h(bearing["C_n"], mean, speed_rpm),
-                     "overstated_by": (equivalent / mean) ** 3.0,
-                     "static_safety": bearing["C0_n"] / peak})
+        force = base["magnified_force_n"]
+        rows.append({"offset_mm": mm, "force_n": force,
+                     "life_catalogue_h": bearing_life_h(bearing["C_n"], force, speed_rpm),
+                     "static_safety": bearing["C0_n"] / force,
+                     "if_the_magnitude_swung_by": 2.50})
     return rows
 
 
 def bearing_life_markdown(rows, bearing=None, speed_rpm: float = 3000.0) -> str:
-    bearing = bearing or BEARING_6205
-    out = ["| parallel offset | force on the bearings | equivalent rotating load |"
-           " life, read as a rotating load | life, read as that mean standing still |"
-           " the steady reading overstates it by | C0 / P |",
-           "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    bearing = bearing or BEARING_6203
+    out = ["| parallel offset | force on the bearings | catalogue life at that load | C0 / P |",
+           "| ---: | ---: | ---: | ---: |"]
     for r in rows:
-        out.append("| %.2f mm | %.0f N | %.0f N | %.3g h | %.3g h | %.2fx | %.0f |" % (
-            r["offset_mm"], r["peak_n"], r["equivalent_n"], r["life_rotating_h"],
-            r["life_read_as_mean_h"], r["overstated_by"], r["static_safety"]))
+        out.append("| %.2f mm | %.0f N | %.3g h | %.0f |" % (
+            r["offset_mm"], r["force_n"], r["life_catalogue_h"], r["static_safety"]))
     return "\n".join(out)
 
 
