@@ -424,7 +424,24 @@ check("the README quotes the rotor-inertia table",
       all(line in _readme for line in screw.rotor_inertia_markdown(_rot).splitlines()
           if line.startswith("|")))
 
+_mis = screw.misalignment_rows()
+check("a parallel offset pushes back with k delta, and that is all it is",
+      abs(_mis[2]["radial_force_n"] - 1.0e5 * 0.10e-3) < 1e-9, _mis[2]["radial_force_n"])
+check("no offset a fitter leaves is worth anything against the thrust",
+      all(r["share_of_thrust_pct"] < 3.0 for r in _mis), [r["share_of_thrust_pct"] for r in _mis])
+check("but a whirl is a resonance: the magnification is 1/|1 - (speed/whirl)^2| and it does the work",
+      abs(_mis[0]["magnification"] - 1.0 / (1.0 - (3000.0 / 3389.0) ** 2)) < 1e-9
+      and _mis[-1]["magnified_force_n"] > 4.0 * _mis[-1]["radial_force_n"],
+      (_mis[0]["magnification"], _mis[-1]["magnified_force_n"]))
+check("and it is the speed that decides, not the offset: half the speed is a quarter of the force",
+      screw.misalignment_rows(speed_rpm=1500.0)[-1]["magnified_force_n"] < 0.35 * _mis[-1]["magnified_force_n"],
+      (screw.misalignment_rows(speed_rpm=1500.0)[-1]["magnified_force_n"], _mis[-1]["magnified_force_n"]))
+check("the README quotes the misalignment tables",
+      all(line in _readme for line in screw.misalignment_markdown(_mis).splitlines()
+          if line.startswith("|")))
+
 check("the README states the number of checks this file runs",
+
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 
 print()

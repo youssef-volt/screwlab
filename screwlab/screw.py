@@ -1301,3 +1301,63 @@ def loss_gearbox_markdown(rows, loss_torques_nm=(0.0, 0.25, 0.5, 1.0)) -> str:
         out.append("| %.0f | %s |" % (r["thrust_n"], " | ".join(cells)))
     return "\n".join(out)
 
+
+#: radial stiffnesses a small flexible coupling is sold at, N/m. A jaw coupling with a soft spider is
+#: the low end and a disc pack the high end; nothing here is a part number.
+COUPLING_RADIAL_N_PER_M = (2.0e4, 1.0e5, 5.0e5)
+#: parallel offsets an installation can leave behind, mm: a good alignment to a bad one
+MISALIGNMENT_MM = (0.02, 0.05, 0.10, 0.20, 0.50)
+
+
+def misalignment_force_n(offset_m: float, radial_n_per_m: float = 1.0e5) -> float:
+    """The radial force a parallel offset across a coupling leaves behind, N.
+
+    A coupling that is offset has to bend its way round once per revolution, so the force it pushes
+    back with is ``k_r delta`` and it rotates with the shaft. That is what makes it a different
+    excitation from the thread's: it is at once per revolution, not at the whirl, and it is a load
+    rather than a stiffness.
+    """
+    if offset_m < 0.0:
+        raise ValueError("an offset is not negative")
+    return radial_n_per_m * offset_m
+
+
+def misalignment_rows(offsets_mm=MISALIGNMENT_MM, radial_n_per_m: float = 1.0e5,
+                      thrust_n: float = 2000.0, whirl_rpm: float = 3389.0,
+                      speed_rpm: float = 3000.0) -> list[dict]:
+    """Whether a coupling's misalignment is a stability problem or a bearing one.
+
+    The Limits end by saying the coupling's misalignment and the radial loads that follow from it are
+    not modelled. The force is one line of arithmetic; what is worth measuring is where it sits. A
+    parallel offset excites at once per revolution, and this screw's whirl is a fixed speed, so the
+    two are compared as a ratio rather than as a coincidence: the excitation is at ``speed / whirl``
+    of the whirl, which at any speed below the whirl is a fraction and cannot drive it.
+    """
+    rows = []
+    for mm in offsets_mm:
+        f_n = misalignment_force_n(mm * 1e-3, radial_n_per_m)
+        ratio = speed_rpm / whirl_rpm
+        # the steady-state magnification of a 1x force at that ratio: a whirl is a resonance, and a
+        # force below it is amplified rather than ignored
+        mag = 1.0 / abs(1.0 - ratio * ratio) if abs(ratio - 1.0) > 1e-9 else float("inf")
+        rows.append({"offset_mm": mm, "radial_force_n": f_n,
+                     "share_of_thrust_pct": 100.0 * f_n / thrust_n,
+                     "offset_equal_to_thrust_mm": 1000.0 * thrust_n / radial_n_per_m,
+                     "excitation_hz": speed_rpm / 60.0,
+                     "excitation_over_whirl": ratio,
+                     "magnified_force_n": f_n * mag,
+                     "magnification": mag})
+    return rows
+
+
+def misalignment_markdown(rows, radial_n_per_m: float = 1.0e5, thrust_n: float = 2000.0,
+                          whirl_rpm: float = 3389.0) -> str:
+    out = ["| parallel offset | radial force at %.0f kN/m | as a share of %.0f N of thrust |"
+           " 1x against the whirl | magnified by | force on the bearings |"
+           % (radial_n_per_m / 1e3, thrust_n),
+           "| ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f mm | %.1f N | %.2f%% | %.3fx | %.2fx | %.0f N |" % (
+            r["offset_mm"], r["radial_force_n"], r["share_of_thrust_pct"],
+            r["excitation_over_whirl"], r["magnification"], r["magnified_force_n"]))
+    return "\n".join(out)

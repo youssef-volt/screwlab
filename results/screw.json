@@ -853,5 +853,111 @@
    "k_at_whirl_nm_per_rad": 7.7199058686451645,
    "peak_nm": 10.0
   }
- ]
+ ],
+ "misalignment": {
+  "at_3000": [
+   {
+    "offset_mm": 0.02,
+    "radial_force_n": 2.0,
+    "share_of_thrust_pct": 0.1,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 50.0,
+    "excitation_over_whirl": 0.8852168781351432,
+    "magnified_force_n": 9.242525211029081,
+    "magnification": 4.6212626055145405
+   },
+   {
+    "offset_mm": 0.05,
+    "radial_force_n": 5.0,
+    "share_of_thrust_pct": 0.25,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 50.0,
+    "excitation_over_whirl": 0.8852168781351432,
+    "magnified_force_n": 23.106313027572703,
+    "magnification": 4.6212626055145405
+   },
+   {
+    "offset_mm": 0.1,
+    "radial_force_n": 10.0,
+    "share_of_thrust_pct": 0.5,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 50.0,
+    "excitation_over_whirl": 0.8852168781351432,
+    "magnified_force_n": 46.21262605514541,
+    "magnification": 4.6212626055145405
+   },
+   {
+    "offset_mm": 0.2,
+    "radial_force_n": 20.0,
+    "share_of_thrust_pct": 1.0,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 50.0,
+    "excitation_over_whirl": 0.8852168781351432,
+    "magnified_force_n": 92.42525211029081,
+    "magnification": 4.6212626055145405
+   },
+   {
+    "offset_mm": 0.5,
+    "radial_force_n": 50.0,
+    "share_of_thrust_pct": 2.5,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 50.0,
+    "excitation_over_whirl": 0.8852168781351432,
+    "magnified_force_n": 231.06313027572702,
+    "magnification": 4.6212626055145405
+   }
+  ],
+  "at_1500": [
+   {
+    "offset_mm": 0.02,
+    "radial_force_n": 2.0,
+    "share_of_thrust_pct": 0.1,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 25.0,
+    "excitation_over_whirl": 0.4426084390675716,
+    "magnified_force_n": 2.487259728167543,
+    "magnification": 1.2436298640837715
+   },
+   {
+    "offset_mm": 0.05,
+    "radial_force_n": 5.0,
+    "share_of_thrust_pct": 0.25,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 25.0,
+    "excitation_over_whirl": 0.4426084390675716,
+    "magnified_force_n": 6.218149320418858,
+    "magnification": 1.2436298640837715
+   },
+   {
+    "offset_mm": 0.1,
+    "radial_force_n": 10.0,
+    "share_of_thrust_pct": 0.5,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 25.0,
+    "excitation_over_whirl": 0.4426084390675716,
+    "magnified_force_n": 12.436298640837716,
+    "magnification": 1.2436298640837715
+   },
+   {
+    "offset_mm": 0.2,
+    "radial_force_n": 20.0,
+    "share_of_thrust_pct": 1.0,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 25.0,
+    "excitation_over_whirl": 0.4426084390675716,
+    "magnified_force_n": 24.872597281675432,
+    "magnification": 1.2436298640837715
+   },
+   {
+    "offset_mm": 0.5,
+    "radial_force_n": 50.0,
+    "share_of_thrust_pct": 2.5,
+    "offset_equal_to_thrust_mm": 20.0,
+    "excitation_hz": 25.0,
+    "excitation_over_whirl": 0.4426084390675716,
+    "magnified_force_n": 62.18149320418858,
+    "magnification": 1.2436298640837715
+   }
+  ]
+ }
 }

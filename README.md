@@ -30,7 +30,7 @@ rather than a decimal.
 
 ```sh
 python3 bench.py                          # figures, tables, results/screw.json
-python3 tests/test_screwlab.py            # 110 checks
+python3 tests/test_screwlab.py            # 115 checks
 ```
 
 The check that these are the numbers the current code produces: clone the repository, run the
@@ -706,6 +706,42 @@ The peak is the one number that does not move at all: 10.0 N m on a 5 N m step i
 the two-inertia step is scale-free in the coupling stiffness and the amplification at zero damping is
 2 whatever the inertia split.
 
+## The coupling's misalignment, which is a bearing load and not a whirl
+
+The Limits end by saying the coupling's misalignment and the radial loads that follow from it are not
+modelled. The force is one line of arithmetic - a coupling that is offset has to bend its way round
+once per revolution, so it pushes back with `k_r delta` and that force turns with the shaft - but what
+matters is where it lands. A radial coupling stiffness is an assumption like everything else here, so
+it is stated: 100 kN/m, the middle of what a small flexible coupling is sold at.
+
+| parallel offset | radial force at 100 kN/m | as a share of 2000 N of thrust | 1x against the whirl | magnified by | force on the bearings |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.02 mm | 2.0 N | 0.10% | 0.885x | 4.62x | 9 N |
+| 0.05 mm | 5.0 N | 0.25% | 0.885x | 4.62x | 23 N |
+| 0.10 mm | 10.0 N | 0.50% | 0.885x | 4.62x | 46 N |
+| 0.20 mm | 20.0 N | 1.00% | 0.885x | 4.62x | 92 N |
+| 0.50 mm | 50.0 N | 2.50% | 0.885x | 4.62x | 231 N |
+
+Against the 2000 N this screw carries, no offset a fitter would leave is worth anything: half a
+millimetre is 2.5% of the thrust. What makes it a number is the frequency. The excitation is at once
+per revolution, and the whirl is a fixed speed for this shaft - 3389 rpm - so at 3000 rpm the force is
+acting at 0.885 of the whirl and a whirl is a resonance. The steady-state magnification there is 4.6,
+which turns 50 N into 231 N on the bearings; the same offset at 1500 rpm is 62 N.
+
+| parallel offset | radial force at 100 kN/m | as a share of 2000 N of thrust | 1x against the whirl | magnified by | force on the bearings |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.02 mm | 2.0 N | 0.10% | 0.443x | 1.24x | 2 N |
+| 0.05 mm | 5.0 N | 0.25% | 0.443x | 1.24x | 6 N |
+| 0.10 mm | 10.0 N | 0.50% | 0.443x | 1.24x | 12 N |
+| 0.20 mm | 20.0 N | 1.00% | 0.443x | 1.24x | 25 N |
+| 0.50 mm | 50.0 N | 2.50% | 0.443x | 1.24x | 62 N |
+
+So the answer to the Limits' sentence is that misalignment is a bearing-life problem and not a
+stability one: below the whirl the force is amplified but bounded, and it cannot drive the whirl
+because it is not at the whirl's frequency. What the table does not have is the bearing itself - no
+rating, no life calculation, no allowance for the fact that a rotating radial load is a different duty
+from a steady one.
+
 ## Limits
 
 - **A model, not a part.** Nothing was measured and no screw was run. The thread is a square thread
@@ -759,8 +795,13 @@ the two-inertia step is scale-free in the coupling stiffness and the amplificati
   gearbox. A coupling is in now (`coupling_rows`, the section above), as a torsional spring between the
 rotor and the screw: its driveline frequency is three times the whirl speed even at the softest
 coupling in the table, so it is not a frequency problem here, and what it costs is a torque peak of
-twice the steady shaft torque on a step. What is still not modelled is a real coupling's own damping
-and stiffness data, the misalignment it introduces and the radial loads that follow from it. The rotor
+twice the steady shaft torque on a step. What is still not modelled is a real coupling's own damping and stiffness data. The misalignment
+  is in now (`misalignment_rows`, the section above): a parallel offset pushes back with `k_r delta` at
+  once per revolution, which is 0.1 to 2.5% of this screw's thrust and therefore nothing - until it is
+  read against the whirl, where at 3000 rpm it is amplified 4.6 times and half a millimetre of offset
+  is 231 N on the bearings. That is a bearing-life question and not a stability one, and the bearing
+  itself is still absent: no rating, no life, and no allowance for a rotating radial load being a
+  different duty from a steady one. The rotor
 inertia is an assumption rather than a part, and the section above sweeps it over three decades: it
 moves the driveline frequency by a factor of 2.7 and the stiffness that would reach the whirl only from
 1.1 to 7.7 N m/rad, because the reduced inertia saturates on the screw's own - so the conclusion that
@@ -771,7 +812,7 @@ no practical coupling reaches the whirl rests on the screw and not on the motor.
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              110 checks, no pytest
+tests/              115 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```
