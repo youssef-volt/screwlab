@@ -345,14 +345,7 @@ for _line in screw.gearbox_speed_markdown(_gs).splitlines():
         check("the README quotes the speed-loss table", _line in _speed_text, _line)
 
 
-check("the README states the number of checks this file runs",
-      ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 
-print()
-if fails:
-    print("%d failure(s): %s" % (len(fails), ", ".join(fails)))
-    sys.exit(1)
-print("all %d checks passed" % ran[0])
 
 
 def test_the_single_friction_coefficient_is_priced():
@@ -372,3 +365,28 @@ def test_the_single_friction_coefficient_is_priced():
     text = open(os.path.join(root, "README.md")).read()
     for line in sc.mu_markdown(rows).splitlines():
         assert line in text, line
+
+# --- the motor, which is the last efficiency in the chain --------------------------------
+_motor_rows = screw.motor_efficiency_rows()
+_motor_peak = screw.motor_peak()
+_case = screw.case()
+check("the motor's efficiency peaks between its lightest and its heaviest load, not at either end",
+      0.25 < _motor_peak["peak_torque_nm"] < 10.0, _motor_peak)
+check("and the peak is where the copper loss and the no-load loss cross over",
+      abs(2.0 - _motor_peak["peak_torque_nm"]) <= 1.0, _motor_peak)
+check("the chain's efficiency is the product of its three parts at the case's motor torque",
+      abs(100.0 * _case["efficiency"] * screw.motor_efficiency(5.0, 1500.0 * 2.0 * math.pi / 60.0)["efficiency"]
+          - 22.6) < 0.2)
+check("the README quotes the motor table the code produces",
+      all(line in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                    "README.md")).read()
+          for line in screw.motor_markdown(_motor_rows).splitlines() if line.startswith("|")))
+
+check("the README states the number of checks this file runs",
+      ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
+
+print()
+if fails:
+    print("%d failure(s): %s" % (len(fails), ", ".join(fails)))
+    sys.exit(1)
+print("all %d checks passed" % ran[0])

@@ -898,6 +898,80 @@ def back_drive_boundary_mu(nominal_m: float, lead_m: float, gear_efficiency: flo
     return 0.5 * (lo + hi)
 
 
+#: a small PMDC motor that could drive this screw: torque constant, winding resistance, and the
+#: current it draws turning nothing at all
+MOTOR_KT_NM_PER_A = 0.30
+MOTOR_RESISTANCE_OHM = 1.0
+MOTOR_NO_LOAD_A = 0.50
+
+
+def motor_efficiency(torque_nm: float, speed_rad_s: float, kt: float = MOTOR_KT_NM_PER_A,
+                     resistance_ohm: float = MOTOR_RESISTANCE_OHM,
+                     no_load_a: float = MOTOR_NO_LOAD_A) -> dict:
+    """A PMDC motor's efficiency at a load, which is not a constant.
+
+    The Limits say the motor's own efficiency is not modelled, and it is the one loss in the chain
+    that cannot be written as a single number. The electromagnetic torque is ``kt i``, the shaft
+    carries ``kt i - kt i0``, and the supply sees ``i R + kt w``: so the input is the output plus the
+    no-load torque times the speed plus ``i^2 R``, and
+
+        eta = T w / (T w + kt i0 w + (T/kt + i0)^2 R).
+
+    Two things follow and both are visible in the table below. At light load the no-load current
+    dominates and the efficiency falls towards zero; at heavy load the copper loss grows with the
+    square of the torque and the efficiency falls again. There is a load between them where the motor
+    is at its best, and it is not the load a screw with a large torque margin is usually run at.
+    """
+    if kt <= 0.0 or resistance_ohm < 0.0:
+        raise ValueError("a torque constant is positive and a resistance is not negative")
+    if speed_rad_s < 0.0:
+        raise ValueError("speed is not negative here")
+    current = torque_nm / kt + no_load_a
+    out_w = torque_nm * speed_rad_s
+    copper_w = current * current * resistance_ohm
+    no_load_w = kt * no_load_a * speed_rad_s
+    in_w = out_w + no_load_w + copper_w
+    return {"torque_nm": torque_nm, "speed_rad_s": speed_rad_s, "current_a": current,
+            "out_w": out_w, "copper_w": copper_w, "no_load_w": no_load_w, "in_w": in_w,
+            "efficiency": (out_w / in_w) if in_w > 0.0 else 0.0}
+
+
+def motor_efficiency_rows(loads_nm=(0.25, 0.5, 1.0, 2.0, 5.0, 10.0), speeds_rpm=(750.0, 1500.0),
+                          **kw) -> list[dict]:
+    """The motor's efficiency across the load range a screw drive sits in, at two speeds."""
+    rows = []
+    for rpm in speeds_rpm:
+        w = rpm * 2.0 * math.pi / 60.0
+        for t in loads_nm:
+            r = motor_efficiency(t, w, **kw)
+            rows.append({"speed_rpm": rpm, "torque_nm": t, "efficiency_pct": 100.0 * r["efficiency"],
+                         "copper_w": r["copper_w"], "no_load_w": r["no_load_w"],
+                         "current_a": r["current_a"]})
+    return rows
+
+
+def motor_markdown(rows) -> str:
+    out = ["| speed | motor torque | current | copper loss | no-load loss | motor efficiency |",
+           "| ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.0f rpm | %.2f N m | %.1f A | %.1f W | %.1f W | %.1f%% |"
+                   % (r["speed_rpm"], r["torque_nm"], r["current_a"], r["copper_w"],
+                      r["no_load_w"], r["efficiency_pct"]))
+    return "\n".join(out)
+
+
+def motor_peak(loads_nm=(0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0), speed_rpm: float = 1500.0,
+               **kw) -> dict:
+    """The load the motor is best at, which is the number a screw's torque margin should be read against."""
+    best = None
+    for t in loads_nm:
+        r = motor_efficiency(t, speed_rpm * 2.0 * math.pi / 60.0, **kw)
+        if best is None or r["efficiency"] > best["efficiency"]:
+            best = r
+    return {"peak_torque_nm": best["torque_nm"], "peak_efficiency_pct": 100.0 * best["efficiency"],
+            "speed_rpm": speed_rpm}
+
+
 def gearbox_sweep(nominal_m: float = 0.020, lead_m: float = 0.004,
                   gear_efficiencies=(1.0, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5)) -> list[dict]:
     """Where the system's back-driving boundary sits, per gearbox efficiency.

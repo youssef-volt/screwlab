@@ -246,6 +246,8 @@ def write_page(rep):
             md_to_html(screw.mu_markdown(rep["mu_sweep"])),
             "<h2>A gearbox in front of it</h2>", md_to_html(screw.gearbox_markdown(rep["gearbox"])),
             md_to_html(screw.loss_gearbox_markdown(rep["loss_gearbox"])),
+            "<h2>The motor, which is the last efficiency in the chain</h2>",
+            md_to_html(screw.motor_markdown(rep["motor"])),
             "<h2>The bearings the screw turns in</h2>",
             "<img src='bearing_pair.png' alt='what a pair of bearings costs, in span and in preload'>",
             md_to_html(screw.span_markdown(rep["bearing_pair_spans"])),
@@ -273,7 +275,7 @@ def main():
            "bearing_pair_spans": spans, "bearing_pair_thrust": thrust,
            "friction_table": friction_table(), "length_table": length_table(),
            "mu_sweep": screw.mu_sweep(), "gearbox": gear,
-           "loss_gearbox": loss_gear}
+           "loss_gearbox": loss_gear, "motor": screw.motor_efficiency_rows()}
     with open(os.path.join(RES, "screw.json"), "w") as fh:
         json.dump(rep, fh, indent=1)
     print(lead_angle_table(sweep))
@@ -289,6 +291,8 @@ def main():
     print(screw.gearbox_markdown(gear))
     print()
     print(screw.loss_gearbox_markdown(loss_gear))
+    print()
+    print(screw.motor_markdown(rep["motor"]))
     print()
     print(screw.span_markdown(spans))
     print()
