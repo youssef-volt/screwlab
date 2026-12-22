@@ -1350,6 +1350,86 @@ def misalignment_rows(offsets_mm=MISALIGNMENT_MM, radial_n_per_m: float = 1.0e5,
     return rows
 
 
+#: A bearing's numbers, and only its numbers: SKF's product page for the 6205, a 25 mm bore deep
+#: groove ball bearing - basic dynamic load rating, basic static load rating, fatigue load limit.
+#: Nothing here is measured, and the X and Y factors that combine thrust with radial load are not in
+#: this package, so the life below is the radial half of the duty alone.
+BEARING_6205 = {"C_n": 14.8e3, "C0_n": 7.8e3, "Pu_n": 0.335e3, "bore_mm": 25.0}
+
+
+def bearing_life_mrev(C_n: float, P_n: float, exponent: float = 3.0) -> float:
+    """Basic rating life in millions of revolutions: ``(C/P)^p``, with p = 3 for a ball bearing."""
+    if P_n <= 0.0:
+        raise ValueError("a bearing with no load has no life to state")
+    return (C_n / P_n) ** exponent
+
+
+def bearing_life_h(C_n: float, P_n: float, speed_rpm: float, exponent: float = 3.0) -> float:
+    """The same life in hours at a speed: ``1e6 L10 / (60 n)``."""
+    return 1.0e6 * bearing_life_mrev(C_n, P_n, exponent) / (60.0 * speed_rpm)
+
+
+def rotating_load_equivalent_n(mean_n: float, amplitude_n: float) -> float:
+    """The steady radial load with the same life as a load that swings once per revolution.
+
+    Life goes as ``(C/P)^3``, so a duty is equivalent to a steady load when the mean of ``P^3``
+    matches. For ``P = a + b cos t`` that mean is ``a^3 + 1.5 a b^2``, so
+
+        P_eff = (a^3 + 1.5 a b^2)^(1/3)
+
+    which for a load swinging between nothing and twice its mean (a = b) is 2.5^(1/3) = 1.357 times
+    the mean. A misalignment force rotates with the shaft, so this is the rule that applies to it and
+    the mean is not.
+    """
+    if mean_n < 0.0 or amplitude_n < 0.0:
+        raise ValueError("loads are not negative")
+    return (mean_n ** 3 + 1.5 * mean_n * amplitude_n ** 2) ** (1.0 / 3.0)
+
+
+def bearing_life_rows(offsets_mm=MISALIGNMENT_MM, radial_n_per_m: float = 1.0e5,
+                 thrust_n: float = 2000.0, whirl_rpm: float = 3389.0, speed_rpm: float = 3000.0,
+                 bearing=None) -> list[dict]:
+    """What the misalignment costs the bearing, read three ways.
+
+    The Limits say the bearing itself is absent - no rating, no life, and no allowance for a rotating
+    radial load being a different duty from a steady one. This is that bearing: the force the section
+    above already computes, put against a 6205's rating, with the life read as a steady load at the
+    peak, as a steady load at the mean, and as what it is - a load that rotates once per revolution.
+    The thrust path is not in it, because this package has no X and Y factors; adding it would only
+    shorten every number here.
+    """
+    bearing = bearing or BEARING_6205
+    rows = []
+    for mm in offsets_mm:
+        base = [r for r in misalignment_rows(offsets_mm=(mm,), radial_n_per_m=radial_n_per_m,
+                                             thrust_n=thrust_n, whirl_rpm=whirl_rpm,
+                                             speed_rpm=speed_rpm)][0]
+        peak = base["magnified_force_n"]
+        # the load swings from nothing to its peak once per revolution, so the mean is half the peak
+        mean = 0.5 * peak
+        equivalent = rotating_load_equivalent_n(mean, mean)
+        rows.append({"offset_mm": mm, "peak_n": peak, "mean_n": mean,
+                     "equivalent_n": equivalent,
+                     "life_rotating_h": bearing_life_h(bearing["C_n"], equivalent, speed_rpm),
+                     "life_read_as_mean_h": bearing_life_h(bearing["C_n"], mean, speed_rpm),
+                     "overstated_by": (equivalent / mean) ** 3.0,
+                     "static_safety": bearing["C0_n"] / peak})
+    return rows
+
+
+def bearing_life_markdown(rows, bearing=None, speed_rpm: float = 3000.0) -> str:
+    bearing = bearing or BEARING_6205
+    out = ["| parallel offset | force on the bearings | equivalent rotating load |"
+           " life, read as a rotating load | life, read as that mean standing still |"
+           " the steady reading overstates it by | C0 / P |",
+           "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f mm | %.0f N | %.0f N | %.3g h | %.3g h | %.2fx | %.0f |" % (
+            r["offset_mm"], r["peak_n"], r["equivalent_n"], r["life_rotating_h"],
+            r["life_read_as_mean_h"], r["overstated_by"], r["static_safety"]))
+    return "\n".join(out)
+
+
 def misalignment_markdown(rows, radial_n_per_m: float = 1.0e5, thrust_n: float = 2000.0,
                           whirl_rpm: float = 3389.0) -> str:
     out = ["| parallel offset | radial force at %.0f kN/m | as a share of %.0f N of thrust |"

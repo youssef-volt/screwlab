@@ -255,7 +255,9 @@ def write_page(rep):
             "<h2>Whirl, and the length that decides it</h2>", md_to_html(rep["length_table"]),
             "<h2>The coupling's misalignment, which is a bearing load and not a whirl</h2>",
             md_to_html(screw.misalignment_markdown(rep["misalignment"]["at_3000"])),
-            md_to_html(screw.misalignment_markdown(rep["misalignment"]["at_1500"]))]
+            md_to_html(screw.misalignment_markdown(rep["misalignment"]["at_1500"])),
+            "<h2>The bearing, which is a life and not a whirl</h2>",
+            md_to_html(screw.bearing_life_markdown(rep["bearing_life"]))]
     with open(os.path.join(docs, "index.html"), "w") as fh:
         fh.write("\n".join(html) + "\n")
     for name in ("lead_angle.png", "bearing_pair.png"):
@@ -284,7 +286,8 @@ def main():
                whirl_rpm=screw.critical_speed_rpm(0.020, 0.5)),
            "misalignment": {
                "at_3000": screw.misalignment_rows(speed_rpm=3000.0),
-               "at_1500": screw.misalignment_rows(speed_rpm=1500.0)}}
+               "at_1500": screw.misalignment_rows(speed_rpm=1500.0)},
+           "bearing_life": screw.bearing_life_rows(speed_rpm=3000.0)}
     with open(os.path.join(RES, "screw.json"), "w") as fh:
         json.dump(rep, fh, indent=1)
     print(lead_angle_table(sweep))
@@ -308,6 +311,8 @@ def main():
     print(screw.misalignment_markdown(rep["misalignment"]["at_3000"]))
     print()
     print(screw.misalignment_markdown(rep["misalignment"]["at_1500"]))
+    print()
+    print(screw.bearing_life_markdown(rep["bearing_life"]))
     print()
     print(screw.rotor_inertia_markdown(rep["rotor_inertia"]))
     print()

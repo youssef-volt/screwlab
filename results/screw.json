@@ -959,5 +959,57 @@
     "magnification": 1.2436298640837715
    }
   ]
- }
+ },
+ "bearing_life": [
+  {
+   "offset_mm": 0.02,
+   "peak_n": 9.242525211029081,
+   "mean_n": 4.6212626055145405,
+   "equivalent_n": 6.272018313659973,
+   "life_rotating_h": 72994592389.47365,
+   "life_read_as_mean_h": 182486480973.68408,
+   "overstated_by": 2.499999999999999,
+   "static_safety": 843.9252067922174
+  },
+  {
+   "offset_mm": 0.05,
+   "peak_n": 23.106313027572703,
+   "mean_n": 11.553156513786352,
+   "equivalent_n": 15.680045784149932,
+   "life_rotating_h": 4671653912.926312,
+   "life_read_as_mean_h": 11679134782.315777,
+   "overstated_by": 2.499999999999999,
+   "static_safety": 337.57008271688693
+  },
+  {
+   "offset_mm": 0.1,
+   "peak_n": 46.21262605514541,
+   "mean_n": 23.106313027572703,
+   "equivalent_n": 31.360091568299865,
+   "life_rotating_h": 583956739.115789,
+   "life_read_as_mean_h": 1459891847.789472,
+   "overstated_by": 2.499999999999999,
+   "static_safety": 168.78504135844346
+  },
+  {
+   "offset_mm": 0.2,
+   "peak_n": 92.42525211029081,
+   "mean_n": 46.21262605514541,
+   "equivalent_n": 62.72018313659972,
+   "life_rotating_h": 72994592.38947366,
+   "life_read_as_mean_h": 182486480.973684,
+   "overstated_by": 2.4999999999999982,
+   "static_safety": 84.39252067922173
+  },
+  {
+   "offset_mm": 0.5,
+   "peak_n": 231.06313027572702,
+   "mean_n": 115.53156513786351,
+   "equivalent_n": 156.80045784149928,
+   "life_rotating_h": 4671653.912926316,
+   "life_read_as_mean_h": 11679134.782315783,
+   "overstated_by": 2.4999999999999982,
+   "static_safety": 33.7570082716887
+  }
+ ]
 }

@@ -738,9 +738,46 @@ which turns 50 N into 231 N on the bearings; the same offset at 1500 rpm is 62 N
 
 So the answer to the Limits' sentence is that misalignment is a bearing-life problem and not a
 stability one: below the whirl the force is amplified but bounded, and it cannot drive the whirl
-because it is not at the whirl's frequency. What the table does not have is the bearing itself - no
-rating, no life calculation, no allowance for the fact that a rotating radial load is a different duty
-from a steady one.
+because it is not at the whirl's frequency. The bearing is in the section below: SKF's
+6205, its 14.8 kN rating, and the cube-mean rule that makes a rotating radial load a different duty
+from a steady one - 2.50 times the life overstated if it is read as a steady load at its mean.
+
+## The bearing, which is a life and not a whirl
+
+The section above ends with what it does not have: the bearing itself, no rating, no life, and no
+allowance for a rotating radial load being a different duty from a steady one. The first two are a
+part number and a formula. SKF's page for the 6205 - a 25 mm bore deep groove ball bearing, which is
+the size this screw's 18 mm shaft would run in - gives a basic dynamic load rating of 14.8 kN and a
+static one of 7.8 kN, and the basic rating life of a ball bearing is `L10 = (C/P)^3` in millions of
+revolutions, or `1e6 L10 / (60 n)` hours at a speed.
+
+The third is the interesting one, and it is a rule rather than a factor. A misalignment force rotates
+with the shaft, so every point on the race sees it once per revolution; life goes as the cube of the
+load, so a duty is equivalent to a steady load when the mean of `P^3` matches, and for a load that
+swings between nothing and its peak that is `P_eff = (mean^3 + 1.5 mean b^2)^(1/3)`, which for this
+case is 1.357 times the mean. Reading the same force as a steady load at its mean therefore overstates
+the life by 1.357^3 = 2.50, on every row.
+
+```bash
+python3 -c "from screwlab import screw; print(screw.bearing_life_markdown(screw.bearing_life_rows(speed_rpm=3000.0)))"
+```
+```
+| parallel offset | force on the bearings | equivalent rotating load | life, read as a rotating load | life, read as that mean standing still | the steady reading overstates it by | C0 / P |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.02 mm | 9 N | 6 N | 7.3e+10 h | 1.82e+11 h | 2.50x | 844 |
+| 0.05 mm | 23 N | 16 N | 4.67e+09 h | 1.17e+10 h | 2.50x | 338 |
+| 0.10 mm | 46 N | 31 N | 5.84e+08 h | 1.46e+09 h | 2.50x | 169 |
+| 0.20 mm | 92 N | 63 N | 7.3e+07 h | 1.82e+08 h | 2.50x | 84 |
+| 0.50 mm | 231 N | 157 N | 4.67e+06 h | 1.17e+07 h | 2.50x | 34 |
+```
+
+So the answer to the whole chain is that a half-millimetre of misalignment is 231 N on a bearing rated
+at 14.8 kN, and the life that force gives - read the way a rotating load has to be read - is 4.7
+million hours at 3000 rpm. The misalignment is not a whirl problem, and it is not a bearing-life
+problem either: the static safety is 34 and the fatigue load limit is not in sight. What the table
+cannot say is what the thrust path costs, because this package has no X and Y factors to combine
+radial and thrust load with; the 2000 N of thrust the screw carries is a separate calculation and would
+only shorten these numbers.
 
 ## Limits
 
@@ -799,9 +836,11 @@ twice the steady shaft torque on a step. What is still not modelled is a real co
   is in now (`misalignment_rows`, the section above): a parallel offset pushes back with `k_r delta` at
   once per revolution, which is 0.1 to 2.5% of this screw's thrust and therefore nothing - until it is
   read against the whirl, where at 3000 rpm it is amplified 4.6 times and half a millimetre of offset
-  is 231 N on the bearings. That is a bearing-life question and not a stability one, and the bearing
-  itself is still absent: no rating, no life, and no allowance for a rotating radial load being a
-  different duty from a steady one. The rotor
+  is 231 N on the bearings. That is a bearing-life question and not a stability one, and the section on the
+  bearing answers it: against a 6205's 14.8 kN rating half a millimetre of offset is 231 N and 4.7
+  million hours at 3000 rpm, read with the cube-mean rule a rotating load needs, which is 2.50 times
+  the life a steady reading at the same mean would claim. The thrust path is still outside it, because
+  this package has no X and Y factors. The rotor
 inertia is an assumption rather than a part, and the section above sweeps it over three decades: it
 moves the driveline frequency by a factor of 2.7 and the stiffness that would reach the whirl only from
 1.1 to 7.7 N m/rad, because the reduced inertia saturates on the screw's own - so the conclusion that
@@ -812,7 +851,7 @@ no practical coupling reaches the whirl rests on the screw and not on the motor.
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              115 checks, no pytest
+tests/              123 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```
