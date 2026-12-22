@@ -731,5 +731,127 @@
    "whirl_rpm": 3389.4739425153352,
    "k_at_whirl_nm_per_rad": 4.805024138205203
   }
+ ],
+ "rotor_inertia": [
+  {
+   "j_motor_kgm2": 1e-05,
+   "k_nm_per_rad": 50.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 383.6585176596429,
+   "rpm_equivalent": 23019.511059578574,
+   "of_whirl": 6.79147013665954,
+   "k_at_whirl_nm_per_rad": 1.0840327765336604,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 1e-05,
+   "k_nm_per_rad": 1000.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 1715.7730512675298,
+   "rpm_equivalent": 102946.38307605179,
+   "of_whirl": 30.37237778546103,
+   "k_at_whirl_nm_per_rad": 1.0840327765336604,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.0001,
+   "k_nm_per_rad": 50.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 182.22932413627757,
+   "rpm_equivalent": 10933.759448176654,
+   "of_whirl": 3.2257983491275017,
+   "k_at_whirl_nm_per_rad": 4.805024138205203,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.0001,
+   "k_nm_per_rad": 1000.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 814.9543125251195,
+   "rpm_equivalent": 48897.258751507165,
+   "of_whirl": 14.426208780711384,
+   "k_at_whirl_nm_per_rad": 4.805024138205203,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.0003,
+   "k_nm_per_rad": 50.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 157.36611644496313,
+   "rpm_equivalent": 9441.966986697787,
+   "of_whirl": 2.7856732775738307,
+   "k_at_whirl_nm_per_rad": 6.443319221197568,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.0003,
+   "k_nm_per_rad": 1000.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 703.7626674521701,
+   "rpm_equivalent": 42225.76004713021,
+   "of_whirl": 12.45790962351945,
+   "k_at_whirl_nm_per_rad": 6.443319221197568,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.001,
+   "k_nm_per_rad": 50.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 147.67834443614782,
+   "rpm_equivalent": 8860.70066616887,
+   "of_whirl": 2.614181674337737,
+   "k_at_whirl_nm_per_rad": 7.316417377282991,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.001,
+   "k_nm_per_rad": 1000.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 660.4376339277088,
+   "rpm_equivalent": 39626.258035662526,
+   "of_whirl": 11.690975858706794,
+   "k_at_whirl_nm_per_rad": 7.316417377282991,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.003,
+   "k_nm_per_rad": 50.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 144.79140243254096,
+   "rpm_equivalent": 8687.484145952458,
+   "of_whirl": 2.5630774253734074,
+   "k_at_whirl_nm_per_rad": 7.611084669197865,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.003,
+   "k_nm_per_rad": 1000.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 647.52683679338,
+   "rpm_equivalent": 38851.6102076028,
+   "of_whirl": 11.462430709460165,
+   "k_at_whirl_nm_per_rad": 7.611084669197865,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.01,
+   "k_nm_per_rad": 50.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 143.76727756838554,
+   "rpm_equivalent": 8626.036654103133,
+   "of_whirl": 2.5449485083522236,
+   "k_at_whirl_nm_per_rad": 7.7199058686451645,
+   "peak_nm": 10.0
+  },
+  {
+   "j_motor_kgm2": 0.01,
+   "k_nm_per_rad": 1000.0,
+   "j_screw_kgm2": 6.165375582669969e-05,
+   "natural_hz": 642.9468111659814,
+   "rpm_equivalent": 38576.80866995889,
+   "of_whirl": 11.381355727824527,
+   "k_at_whirl_nm_per_rad": 7.7199058686451645,
+   "peak_nm": 10.0
+  }
  ]
 }

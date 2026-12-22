@@ -981,6 +981,47 @@ def coupling_rows(ks=(50.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0), nominal_m: f
     return rows
 
 
+#: rotor inertias to sweep, kg m^2: a small stepper to a large servo with a brake, three decades
+ROTOR_INERTIAS_KGM2 = (1.0e-5, 1.0e-4, 3.0e-4, 1.0e-3, 3.0e-3, 1.0e-2)
+
+
+def rotor_inertia_rows(inertias=ROTOR_INERTIAS_KGM2, nominal_m: float = 0.020,
+                       length_m: float = 0.5, ks=(50.0, 1000.0),
+                       whirl_rpm: float = 3389.0, step_nm: float = 5.0) -> list[dict]:
+    """The rotor inertia the coupling section assumes, swept across three decades.
+
+    The Limits end by saying the rotor inertia is "an assumption and not a part". Every frequency in
+    the coupling table moves with its square root, so what the assumption is worth is a range, and
+    the range has a floor that is not the rotor's: the stiffness that would put the driveline on the
+    whirl is ``(J_m J_s/(J_m + J_s)) omega_w^2``, and as the rotor grows that reduced inertia tends
+    to the screw's own. So the rotor can halve the driveline frequency and cannot make a practical
+    coupling reach the whirl, which is the conclusion the section states and this one explains.
+    """
+    j_s = screw_mass_inertia_kgm2(nominal_m, length_m)
+    rows = []
+    for jm in inertias:
+        for k in ks:
+            f = drive_natural_hz(k, jm, j_s)
+            rows.append({"j_motor_kgm2": jm, "k_nm_per_rad": k, "j_screw_kgm2": j_s,
+                         "natural_hz": f, "rpm_equivalent": 60.0 * f,
+                         "of_whirl": (60.0 * f) / whirl_rpm,
+                         "k_at_whirl_nm_per_rad": (jm * j_s / (jm + j_s)
+                                                   * (2.0 * math.pi * whirl_rpm / 60.0) ** 2),
+                         "peak_nm": step_nm * coupling_step_amplification(0.0)})
+    return rows
+
+
+def rotor_inertia_markdown(rows) -> str:
+    out = ["| rotor inertia | coupling | driveline frequency | as rpm | of the whirl |"
+           " stiffness that would reach the whirl | peak on a 5 N m step |",
+           "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.0e kg m^2 | %.0f N m/rad | %.1f Hz | %.0f rpm | %.2fx | %.1f N m/rad | %.1f N m |"
+                   % (r["j_motor_kgm2"], r["k_nm_per_rad"], r["natural_hz"], r["rpm_equivalent"],
+                      r["of_whirl"], r["k_at_whirl_nm_per_rad"], r["peak_nm"]))
+    return "\n".join(out)
+
+
 def coupling_step_sim(k_coupling_nm_per_rad: float, j_motor_kgm2: float, j_screw_kgm2: float,
                       step_nm: float = 5.0, damping_ratio: float = 0.0,
                       steps_per_cycle: int = 400) -> dict:

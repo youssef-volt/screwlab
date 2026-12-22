@@ -276,7 +276,9 @@ def main():
            "friction_table": friction_table(), "length_table": length_table(),
            "mu_sweep": screw.mu_sweep(), "gearbox": gear,
            "loss_gearbox": loss_gear, "motor": screw.motor_efficiency_rows(),
-           "coupling": screw.coupling_rows(whirl_rpm=screw.critical_speed_rpm(0.020, 0.5))}
+           "coupling": screw.coupling_rows(whirl_rpm=screw.critical_speed_rpm(0.020, 0.5)),
+           "rotor_inertia": screw.rotor_inertia_rows(
+               whirl_rpm=screw.critical_speed_rpm(0.020, 0.5))}
     with open(os.path.join(RES, "screw.json"), "w") as fh:
         json.dump(rep, fh, indent=1)
     print(lead_angle_table(sweep))
@@ -296,6 +298,8 @@ def main():
     print(screw.motor_markdown(rep["motor"]))
     print()
     print(screw.coupling_markdown(rep["coupling"]))
+    print()
+    print(screw.rotor_inertia_markdown(rep["rotor_inertia"]))
     print()
     print(screw.span_markdown(spans))
     print()

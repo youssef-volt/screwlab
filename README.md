@@ -30,7 +30,7 @@ rather than a decimal.
 
 ```sh
 python3 bench.py                          # figures, tables, results/screw.json
-python3 tests/test_screwlab.py            # 105 checks
+python3 tests/test_screwlab.py            # 110 checks
 ```
 
 The check that these are the numbers the current code produces: clone the repository, run the
@@ -663,6 +663,49 @@ the case's 5 N m that is 6.5 N m in the coupling against a steady 3.25, so a mot
 torque is carrying twice what it was sized for. The control is the integrated step: at 100 N m/rad and
 at 1000 it gives 2.000 against the closed form's 2.000.
 
+### The rotor inertia, swept, and the floor under the conclusion
+
+The Limits end by saying the rotor inertia is "an assumption and not a part", and the table above
+carries 1.0e-4 kg m^2, a NEMA-23 class rotor. Every frequency in it moves with the square root of
+that number, so the assumption is worth a range rather than a value. Six rotors over three decades,
+at the softest coupling in the table and at a thousand N m/rad:
+
+```bash
+python3 -c "from screwlab import screw; print(screw.rotor_inertia_markdown(screw.rotor_inertia_rows()))"
+```
+```
+| rotor inertia | coupling | driveline frequency | as rpm | of the whirl | stiffness that would reach the whirl | peak on a 5 N m step |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1e-05 kg m^2 | 50 N m/rad | 383.7 Hz | 23020 rpm | 6.79x | 1.1 N m/rad | 10.0 N m |
+| 1e-05 kg m^2 | 1000 N m/rad | 1715.8 Hz | 102946 rpm | 30.38x | 1.1 N m/rad | 10.0 N m |
+| 1e-04 kg m^2 | 50 N m/rad | 182.2 Hz | 10934 rpm | 3.23x | 4.8 N m/rad | 10.0 N m |
+| 1e-04 kg m^2 | 1000 N m/rad | 815.0 Hz | 48897 rpm | 14.43x | 4.8 N m/rad | 10.0 N m |
+| 3e-04 kg m^2 | 50 N m/rad | 157.4 Hz | 9442 rpm | 2.79x | 6.4 N m/rad | 10.0 N m |
+| 3e-04 kg m^2 | 1000 N m/rad | 703.8 Hz | 42226 rpm | 12.46x | 6.4 N m/rad | 10.0 N m |
+| 1e-03 kg m^2 | 50 N m/rad | 147.7 Hz | 8861 rpm | 2.61x | 7.3 N m/rad | 10.0 N m |
+| 1e-03 kg m^2 | 1000 N m/rad | 660.4 Hz | 39626 rpm | 11.69x | 7.3 N m/rad | 10.0 N m |
+| 3e-03 kg m^2 | 50 N m/rad | 144.8 Hz | 8687 rpm | 2.56x | 7.6 N m/rad | 10.0 N m |
+| 3e-03 kg m^2 | 1000 N m/rad | 647.5 Hz | 38852 rpm | 11.46x | 7.6 N m/rad | 10.0 N m |
+| 1e-02 kg m^2 | 50 N m/rad | 143.8 Hz | 8626 rpm | 2.55x | 7.7 N m/rad | 10.0 N m |
+| 1e-02 kg m^2 | 1000 N m/rad | 642.9 Hz | 38577 rpm | 11.38x | 7.7 N m/rad | 10.0 N m |
+```
+
+The rotor moves the frequency and not the conclusion. At 50 N m/rad the driveline falls from 384 Hz to
+144 Hz across the three decades, a factor of 2.7, and even at the heaviest rotor it is still 2.55
+times the whirl speed - so no rotor in this range puts an ordinary coupling on the screw's own bending
+mode, which is what the section above says and this table now says with a range instead of a point.
+
+The reason is in the fifth column, and it is the screw's inertia rather than the motor's. The
+stiffness that would put the driveline on the whirl is `(J_m J_s / (J_m + J_s)) omega_w^2`, and as the
+rotor grows that reduced inertia tends to the screw's own 6.17e-5 kg m^2. So the column rises from 1.1
+to 7.7 N m/rad and stops, and 7.7 N m/rad is still a tenth of the softest coupling in the table:
+the floor under this conclusion is the screw, not the motor. I expected the opposite before I ran it,
+which is why the column is in the table.
+
+The peak is the one number that does not move at all: 10.0 N m on a 5 N m step in every row, because
+the two-inertia step is scale-free in the coupling stiffness and the amplification at zero damping is
+2 whatever the inertia split.
+
 ## Limits
 
 - **A model, not a part.** Nothing was measured and no screw was run. The thread is a square thread
@@ -717,15 +760,18 @@ at 1000 it gives 2.000 against the closed form's 2.000.
 rotor and the screw: its driveline frequency is three times the whirl speed even at the softest
 coupling in the table, so it is not a frequency problem here, and what it costs is a torque peak of
 twice the steady shaft torque on a step. What is still not modelled is a real coupling's own damping
-and stiffness data, the misalignment it introduces and the radial loads that follow from it, and the
-rotor inertia, which is an assumption and not a part.
+and stiffness data, the misalignment it introduces and the radial loads that follow from it. The rotor
+inertia is an assumption rather than a part, and the section above sweeps it over three decades: it
+moves the driveline frequency by a factor of 2.7 and the stiffness that would reach the whirl only from
+1.1 to 7.7 N m/rad, because the reduced inertia saturates on the screw's own - so the conclusion that
+no practical coupling reaches the whirl rests on the screw and not on the motor.
 
 ## Layout
 
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              105 checks, no pytest
+tests/              110 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```

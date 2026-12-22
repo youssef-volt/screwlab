@@ -404,6 +404,26 @@ check("the README quotes the coupling table the code produces",
                                     "README.md")).read()
           for line in screw.coupling_markdown(_cpl).splitlines() if line.startswith("|")))
 
+# --- the rotor inertia the coupling section assumes, swept -------------------------------------
+# the README's command, with the table's own default whirl: the swept rows are the same either way,
+# only the ratio to the whirl moves in the fourth digit
+_rot = screw.rotor_inertia_rows()
+_rot50 = [r for r in _rot if r["k_nm_per_rad"] == 50.0]
+check("the driveline frequency falls as the rotor grows, and flattens as it stops mattering",
+      _rot50[0]["natural_hz"] > _rot50[1]["natural_hz"] > _rot50[-1]["natural_hz"],
+      [_rot50[0]["natural_hz"], _rot50[-1]["natural_hz"]])
+check("no rotor inertia in the sweep puts an ordinary coupling on the whirl",
+      min(r["of_whirl"] for r in _rot) > 2.0, min(r["of_whirl"] for r in _rot))
+check("and the stiffness that would reach the whirl saturates on the screw's own inertia",
+      _rot50[-1]["k_at_whirl_nm_per_rad"] > 1.5 * _rot50[1]["k_at_whirl_nm_per_rad"]
+      and _rot50[-1]["k_at_whirl_nm_per_rad"] < 10.0,
+      (_rot50[1]["k_at_whirl_nm_per_rad"], _rot50[-1]["k_at_whirl_nm_per_rad"]))
+check("the peak on a step does not care about the rotor at all",
+      len({round(r["peak_nm"], 6) for r in _rot}) == 1)
+check("the README quotes the rotor-inertia table",
+      all(line in _readme for line in screw.rotor_inertia_markdown(_rot).splitlines()
+          if line.startswith("|")))
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
 
