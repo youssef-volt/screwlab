@@ -1623,6 +1623,119 @@ def duty_cycle_life_rows(loaded_fractions=DUTY_LOADED_FRACTIONS, thrust_n: float
     return rows
 
 
+
+#: the duty shapes the continuous sweep runs: a square wave is the two-phase duty the table above
+#: assumes, and the others are the same loaded fraction spread over the cycle
+DUTY_SHAPES = ("square", "triangle", "sine_squared")
+
+
+def _duty_shape(shape: str, phi, duty: float):
+    """The fraction of the working thrust at phase ``phi`` in [0, 1), for a duty of ``duty``.
+
+    ``square`` is two phases and nothing between them, which is what the table above assumes. The
+    others put the *same mean* on the load over the cycle, which for a shape whose mean is half its
+    window means a window twice the loaded fraction: a triangle that ramps up and down, and a
+    ``sin^2`` that eases in and out. Each returns a number in [0, 1], and the mean of each over the
+    cycle is the loaded fraction - which is the check that the comparison is at equal mean and equal
+    peak rather than at equal window.
+    """
+    import numpy as _np
+    phi = _np.asarray(phi, dtype=float)
+    if shape == "square":
+        return _np.where(phi < duty, 1.0, 0.0)
+    if shape == "triangle":
+        #: a symmetric ramp over a window twice the loaded fraction, so that its mean is the loaded
+        #: fraction: up over the first half of the window, down over the second
+        window = min(1.0, 2.0 * duty)
+        u = phi / window
+        return _np.where(phi < window, _np.where(u < 0.5, 2.0 * u, 2.0 * (1.0 - u)), 0.0)
+    if shape == "sine_squared":
+        #: sin^2 over the same doubled window, whose mean is a half of the window and so is ``duty``
+        window = min(1.0, 2.0 * duty)
+        return _np.where(phi < window, _np.sin(_np.pi * phi / window) ** 2, 0.0)
+    raise ValueError("unknown duty shape %r" % (shape,))
+
+
+def continuous_duty_rows(duties=DUTY_LOADED_FRACTIONS, shapes=DUTY_SHAPES, samples: int = 20001,
+                         thrust_n: float = 2000.0, offset_mm: float = 0.5,
+                         radial_n_per_m: float = 1.0e5, whirl_rpm: float = 3389.0,
+                         speed_rpm: float = 3000.0, bearing=None) -> list[dict]:
+    """A duty that varies continuously, which the Limits say is still outside the table above.
+
+    ISO 281's equivalent load for a variable duty is ``P_eq^3 = (1/theta) * integral P^3 dtheta``,
+    and the table above evaluates it as a sum over two phases. The sum is exact when the duty really
+    is two phases; it is an approximation when the load ramps between them, and the size of that
+    approximation is what this sweeps. The integral is done numerically here on the same bearing and
+    the same two endpoint loads, so the only thing that changes between rows is the shape of the duty.
+
+    The square row is the control: it has to reproduce the two-phase table's own equivalent load at
+    the same loaded fraction, or the integral is not measuring what the sum measures.
+    """
+    import numpy as _np
+    bearing = bearing or BEARING_6203
+    base = bearing_life_thrust_rows(offsets_mm=(offset_mm,), radial_n_per_m=radial_n_per_m,
+                                    thrust_n=thrust_n, whirl_rpm=whirl_rpm,
+                                    speed_rpm=speed_rpm, bearing=bearing)[0]
+    p_loaded = base["P_n"]
+    p_empty = base["radial_n"]
+    always = bearing_life_h(bearing["C_n"], p_loaded, speed_rpm)
+    phi = (_np.arange(samples) + 0.5) / samples
+    rows = []
+    for duty in duties:
+        duty = float(duty)
+        if not 0.0 < duty <= 1.0:
+            raise ValueError("a loaded fraction is in (0, 1]")
+        two_phase = (duty * p_loaded ** 3 + (1.0 - duty) * p_empty ** 3) ** (1.0 / 3.0)
+        for shape in shapes:
+            if shape != "square" and duty > 0.5:
+                #: a shape whose mean is half its window needs a window of twice the loaded
+                #: fraction, and there is no room for that above a half - so the continuous rows
+                #: start at a half and the square row carries the 1.0 control on its own
+                continue
+            frac = _duty_shape(shape, phi, duty)
+            p_phi = p_empty + (p_loaded - p_empty) * frac
+            p_eq = float((_np.mean(p_phi ** 3)) ** (1.0 / 3.0))
+            life = bearing_life_h(bearing["C_n"], p_eq, speed_rpm)
+            rows.append({"duty": duty, "shape": shape, "p_eq_n": p_eq,
+                         "p_eq_two_phase_n": two_phase,
+                         "p_eq_error_pct": 100.0 * (p_eq - two_phase) / two_phase,
+                         "life_h": life, "two_phase_life_h": bearing_life_h(bearing["C_n"], two_phase, speed_rpm),
+                         "life_error_pct": 100.0 * ((life / bearing_life_h(bearing["C_n"], two_phase, speed_rpm)) - 1.0),
+                         "always_loaded_h": always})
+    return rows
+
+
+def continuous_duty_markdown(rows) -> str:
+    import textwrap
+    out = ["| revolutions under the working thrust | the shape of the duty | equivalent load "
+           "| the two-phase sum | its error in the load | catalogue life | the two-phase life's error |",
+           "| ---: | --- | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f | %s | %.1f N | %.1f N | %+.2f%% | %.0f h | %+.1f%% |" % (
+            r["duty"], r["shape"].replace("_", " "), r["p_eq_n"], r["p_eq_two_phase_n"],
+            r["p_eq_error_pct"], r["life_h"], r["life_error_pct"]))
+    out.append("")
+    sq = [r for r in rows if r["shape"] == "square"]
+    tri = [r for r in rows if r["shape"] == "triangle"]
+    sin = [r for r in rows if r["shape"] == "sine_squared"]
+    out.append(textwrap.fill(
+        "The square rows are the control: the integral reproduces the two-phase sum at every loaded "
+        "fraction, to the figures printed, because a duty that is two phases is a duty the sum is "
+        "exact for. Spread the same mean over a window twice as long and the sum stops being exact: a "
+        "triangle moves the equivalent load by %.1f%% and a sin^2 by %.1f%%, which in life is +%.0f%% "
+        "and +%.0f%%. The direction is the one the cube rule implies and it is not obvious from the "
+        "mean: the equivalent load is a cube mean, so it is dominated by the time at the peak, and a "
+        "duty that reaches the working thrust only at the top of a ramp spends almost none of its "
+        "cycle there. So the continuous duty is the gentler one at the same mean, and the two-phase "
+        "reading of it is conservative - by half a life again to four fifths of one, which is more "
+        "than the noise on a catalogue rating and less than the uncertainty in everything else here."
+        % (sum(r["p_eq_error_pct"] for r in tri) / len(tri),
+           sum(r["p_eq_error_pct"] for r in sin) / len(sin),
+           sum(r["life_error_pct"] for r in tri) / len(tri),
+           sum(r["life_error_pct"] for r in sin) / len(sin)), width=92))
+    return "\n".join(out)
+
+
 def duty_cycle_markdown(rows) -> str:
     out = ["| revolutions under the working thrust | equivalent load P | catalogue life | against the always-loaded life |",
            "| ---: | ---: | ---: | ---: |"]

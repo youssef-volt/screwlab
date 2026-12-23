@@ -902,6 +902,45 @@ no contamination, no viscosity ratio - so every row is a catalogue rating life, 
 changes is the load the rating is read at rather than the rating itself.
 
 
+## A duty that varies continuously, which the two-phase sum only approximates
+
+The duty-cycle section above evaluates ISO 281's equivalent load as a sum over two phases, and the
+Limits say a duty whose load varies continuously is still outside it. The integral the standard
+actually states is `P_eq^3 = (1/theta) integral P^3 dtheta`, and a sum over two phases is that
+integral for the special case where the duty really is two phases. So the question is not whether
+the sum is wrong but how much it costs to use it on a duty that ramps.
+
+```bash
+python3 -c "from screwlab import screw; print(screw.continuous_duty_markdown(screw.continuous_duty_rows()))"
+```
+```
+<!-- continuous_duty:start -->
+| revolutions under the working thrust | the shape of the duty | equivalent load | the two-phase sum | its error in the load | catalogue life | the two-phase life's error |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1.00 | square | 2255.7 N | 2255.7 N | +0.00% | 477 h | +0.0% |
+| 0.50 | square | 1791.0 N | 1791.0 N | -0.00% | 953 h | +0.0% |
+| 0.50 | triangle | 1473.1 N | 1791.0 N | -17.75% | 1712 h | +79.7% |
+| 0.50 | sine squared | 1565.1 N | 1791.0 N | -12.61% | 1428 h | +49.9% |
+| 0.25 | square | 1422.5 N | 1422.5 N | -0.00% | 1901 h | +0.0% |
+| 0.25 | triangle | 1170.7 N | 1422.5 N | -17.70% | 3411 h | +79.4% |
+| 0.25 | sine squared | 1243.5 N | 1422.5 N | -12.58% | 2846 h | +49.7% |
+| 0.10 | square | 1050.4 N | 1050.4 N | -0.00% | 4723 h | +0.0% |
+| 0.10 | triangle | 865.9 N | 1050.4 N | -17.57% | 8430 h | +78.5% |
+| 0.10 | sine squared | 919.2 N | 1050.4 N | -12.49% | 7047 h | +49.2% |
+
+The square rows are the control: the integral reproduces the two-phase sum at every loaded
+fraction, to the figures printed, because a duty that is two phases is a duty the sum is
+exact for. Spread the same mean over a window twice as long and the sum stops being exact: a
+triangle moves the equivalent load by -17.7% and a sin^2 by -12.6%, which in life is +79%
+and +50%. The direction is the one the cube rule implies and it is not obvious from the
+mean: the equivalent load is a cube mean, so it is dominated by the time at the peak, and a
+duty that reaches the working thrust only at the top of a ramp spends almost none of its
+cycle there. So the continuous duty is the gentler one at the same mean, and the two-phase
+reading of it is conservative - by half a life again to four fifths of one, which is more
+than the noise on a catalogue rating and less than the uncertainty in everything else here.
+<!-- continuous_duty:end -->
+```
+
 ## Limits
 
 - **A model, not a part.** Nothing was measured and no screw was run. The thread is a square thread
@@ -972,7 +1011,11 @@ twice the steady shaft torque on a step. The coupling's damping is swept now (`c
   a tenth nearly ten times as long, with the 100% row reproducing the thrust table's own 477 hours as
   the control. What is still outside it is the clearance and preload the factors depend on in a real
   installation, any lubrication or contamination modification - there is no life modification factor
-  here at all - and a duty cycle whose load varies continuously rather than in two phases. The rotor
+  here at all - and a duty cycle whose load varies continuously rather than in two
+  phases is in now (`continuous_duty_rows`, the section below): the integral reproduces the
+  two-phase sum exactly on a square duty, and at the same mean a triangle reads 17.7% lower in
+  equivalent load and 79% longer in life, a `sin^2` 12.6% and 50% - so the two-phase reading of a
+  ramped duty is conservative rather than exact. The rotor
 inertia is an assumption rather than a part, and the section above sweeps it over three decades: it
 moves the driveline frequency by a factor of 2.7 and the stiffness that would reach the whirl only from
 1.1 to 7.7 N m/rad, because the reduced inertia saturates on the screw's own - so the conclusion that
