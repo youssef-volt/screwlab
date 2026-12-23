@@ -783,8 +783,9 @@ python3 -c "from screwlab import screw; print(screw.bearing_life_markdown(screw.
 So the answer to the whole chain is that half a millimetre of misalignment is 231 N on a bearing rated
 at 9.95 kN, and the life that force gives is 4.4e5 hours - a catalogue rating-life extrapolation at
 3000 rpm, radial only, not a service life and not a recommendation for this shaft. The static safety
-is 21 and the fatigue load limit is not in sight. The misalignment is not a whirl problem, and at this
-rating it is not a bearing-life problem either. What the table cannot say is what the thrust path
+is 21 and the fatigue load limit is not in sight. The misalignment is not a whirl problem, and on the
+radial load alone it is not a bearing-life problem either - that qualifier is doing real work, because
+the thrust the screw carries is not in this table and it is the load the screw exists to make. What the table cannot say is what the thrust path
 costs, because this package has no X and Y factors to combine radial and thrust load with; the 2000 N
 of thrust the screw carries is a separate calculation and would only shorten these numbers.
 
