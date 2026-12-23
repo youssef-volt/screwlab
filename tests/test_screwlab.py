@@ -3,6 +3,8 @@ import math
 import os
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from screwlab import screw
 
@@ -530,6 +532,34 @@ check("the README quotes the duty-cycle table, row for row",
       screw.duty_cycle_markdown(_rows_d).splitlines()[2:3])
 
 
+# the summary and the exit are the last thing in the file: they were sitting above the last two
+# blocks, so a check added below them could fail and the run still ended zero. And it only says every
+# check passed when they did - it printed "all 139 checks passed" over a failing run.
+# --- a duty that varies continuously ---------------------------------------------------------
+_cd = screw.continuous_duty_rows()
+_cd_sq = [r for r in _cd if r["shape"] == "square"]
+_cd_tri = [r for r in _cd if r["shape"] == "triangle"]
+_cd_sin = [r for r in _cd if r["shape"] == "sine_squared"]
+check("the integral reproduces the two-phase sum on a square duty, to the sampling of the step edge",
+      all(abs(r["p_eq_error_pct"]) < 1e-2 for r in _cd_sq),
+      [round(r["p_eq_error_pct"], 6) for r in _cd_sq])
+check("each continuous shape has the same mean as the square one, so the comparison is at equal mean",
+      all(abs(float(np.mean(screw._duty_shape(shape, (np.arange(20001) + 0.5) / 20001, r["duty"])))
+              - r["duty"]) < 1e-3
+          for r in _cd_tri + _cd_sin for shape in (r["shape"],)),
+      [r["shape"] for r in _cd_tri])
+check("a ramped duty reads a lower equivalent load than the two-phase sum",
+      all(r["p_eq_n"] < r["p_eq_two_phase_n"] for r in _cd_tri + _cd_sin),
+      [(r["shape"], round(r["p_eq_error_pct"], 2)) for r in _cd_tri + _cd_sin])
+check("and the life error is the cube of the load ratio, which is what the life law says",
+      all(abs((r["life_h"] / r["two_phase_life_h"]) - (r["p_eq_two_phase_n"] / r["p_eq_n"]) ** 3)
+          < 1e-6 * (r["life_h"] / r["two_phase_life_h"]) for r in _cd),
+      [(r["shape"], round(r["life_h"] / r["two_phase_life_h"], 3)) for r in _cd[:3]])
+check("the README quotes the continuous-duty table and the paragraph that reads it",
+      screw.continuous_duty_markdown(_cd) in open(os.path.join(
+          os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
+
+
 # the count check goes last: computed above the last block it counted the wrong set, which is the
 # defect it exists to catch (the README said 135 checks while this file ran more than that)
 check("the README states the number of checks this file runs",
@@ -537,9 +567,7 @@ check("the README states the number of checks this file runs",
           os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read(),
       ran[0] + 1)
 
-# the summary and the exit are the last thing in the file: they were sitting above the last two
-# blocks, so a check added below them could fail and the run still ended zero. And it only says every
-# check passed when they did - it printed "all 139 checks passed" over a failing run.
+
 if fails:
     print("%d failure(s) of %d: %s" % (len(fails), ran[0], ", ".join(fails)))
     sys.exit(1)
