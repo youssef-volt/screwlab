@@ -866,6 +866,42 @@ the life here is still a catalogue rating life with no lubrication, contaminatio
 modification in it. The table is the standard calculation with the right factors in it, not a service
 life.
 
+## The life the thrust table quotes is a load the screw never carries for a whole shift
+
+The thrust section reads 477 hours at the catalogue rating with the screw's own 2000 N on the
+bearing, and that is the life of a bearing that carries that load for every revolution it ever turns.
+A real axis raises the load for part of its cycle and traverses empty for the rest, and the
+misalignment's radial force is in both phases because it is once per revolution. ISO 281 weights the
+two by revolutions rather than by the clock - `P_eq^3 = q P_loaded^3 + (1 - q) P_empty^3`, with `q`
+the fraction of revolutions under the working thrust - and `screw.duty_cycle_life_rows` sweeps it.
+
+```bash
+python3 -c "from screwlab import screw; print(screw.duty_cycle_markdown(screw.duty_cycle_life_rows()))"
+```
+```
+| revolutions under the working thrust | equivalent load P | catalogue life | against the always-loaded life |
+| ---: | ---: | ---: | ---: |
+| 100% | 2256 N | 477 h | 1.00x |
+| 50% | 1791 N | 953 h | 2.00x |
+| 25% | 1423 N | 1.9e+03 h | 3.99x |
+| 10% | 1050 N | 4.72e+03 h | 9.90x |
+
+loaded phase 2256 N, empty phase 231 N, both at 3000 rpm, radial only in the empty phase
+```
+
+The 100% row is the control: it reproduces the thrust table's own 476.8 hours, so the two readings
+are the same bearing and the same rating. The rest is the cube doing the work - at half the
+revolutions under load the life doubles, and at a tenth it is nearly ten times longer - because the
+loaded phase dominates the equivalent load and the light phase contributes almost nothing to the
+cube. That cuts both ways, and the same arithmetic is why a short heavy phase is worse than the
+always-loaded reading suggests: the rating is read at the load the bearing actually spends its
+revolutions at, and a screw whose work is a brief heavy push should be read that way too.
+
+What this still is not: a service life. There is no life modification factor in it - no lubrication,
+no contamination, no viscosity ratio - so every row is a catalogue rating life, and what the section
+changes is the load the rating is read at rather than the rating itself.
+
+
 ## Limits
 
 - **A model, not a part.** Nothing was measured and no screw was run. The thread is a square thread
@@ -930,7 +966,13 @@ twice the steady shaft torque on a step. The coupling's damping is swept now (`c
   is 231 N on the bearings. That is a bearing-life question and not a stability one, and the section on the
   bearing answers it: against a 6203's 9.95 kN rating half a millimetre of offset is 231 N and a
   catalogue life of 4.4e5 hours at 3000 rpm, radial only - a rating-life extrapolation, not a service
-  life. The thrust path is in now (`bearing_life_thrust_rows`, the section above), with SKF's X and Y factors: on this screw's 2000 N of thrust the equivalent load is 2256 N rather than the 231 N the misalignment adds, and the life is 477 hours rather than the 4.44e5 the radial column quotes - a factor of 930 - and the thrust is 84% of the 0.5 C0 axial capacity, so the bearing is just rated rather than comfortably rated. What is still outside it is the clearance and preload the factors depend on in a real installation, and any lubrication or contamination modification. The rotor
+  life. The thrust path is in now (`bearing_life_thrust_rows`, the section above), with SKF's X and Y factors: on this screw's 2000 N of thrust the equivalent load is 2256 N rather than the 231 N the misalignment adds, and the life is 477 hours rather than the 4.44e5 the radial column quotes - a factor of 930 - and the thrust is 84% of the 0.5 C0 axial capacity, so the bearing is just rated rather than comfortably rated. The load the rating is read at is now a duty cycle rather than a shift-long constant
+  (`duty_cycle_life_rows`, the section above): ISO 281 weights a variable load by the revolutions
+  spent at each, so the same bearing at half the revolutions under thrust lives twice as long and at
+  a tenth nearly ten times as long, with the 100% row reproducing the thrust table's own 477 hours as
+  the control. What is still outside it is the clearance and preload the factors depend on in a real
+  installation, any lubrication or contamination modification - there is no life modification factor
+  here at all - and a duty cycle whose load varies continuously rather than in two phases. The rotor
 inertia is an assumption rather than a part, and the section above sweeps it over three decades: it
 moves the driveline frequency by a factor of 2.7 and the stiffness that would reach the whirl only from
 1.1 to 7.7 N m/rad, because the reduced inertia saturates on the screw's own - so the conclusion that
@@ -941,7 +983,7 @@ no practical coupling reaches the whirl rests on the screw and not on the motor.
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              135 checks, no pytest
+tests/              139 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```

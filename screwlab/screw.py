@@ -1578,6 +1578,63 @@ def bearing_life_thrust_rows(offsets_mm=MISALIGNMENT_MM, radial_n_per_m: float =
     return rows
 
 
+#: the fraction of the screw's revolutions that carry the working thrust. ISO 281 weights a variable
+#: load by the revolutions spent at each load, not by the clock, so a machine that raises a load for
+#: part of its cycle and traverses empty for the rest does not live the always-loaded life - and this
+#: is the number nobody supplies with a bearing catalogue.
+DUTY_LOADED_FRACTIONS = (1.0, 0.5, 0.25, 0.1)
+
+
+def duty_cycle_life_rows(loaded_fractions=DUTY_LOADED_FRACTIONS, thrust_n: float = 2000.0,
+                         offset_mm: float = 0.5, radial_n_per_m: float = 1.0e5,
+                         whirl_rpm: float = 3389.0, speed_rpm: float = 3000.0,
+                         bearing=None) -> list[dict]:
+    """The bearing life under a duty cycle, rather than under a load it never carries all shift.
+
+    The thrust table above reads 476.8 hours at the catalogue's rating with the screw's own 2000 N on
+    it, and that number is the life of a bearing that carries that load for every revolution it ever
+    turns. A real axis raises the load for part of its cycle and traverses empty for the rest, and
+    the misalignment's radial force is there in every phase because it is once per revolution. ISO
+    281 weights the two by revolutions - ``P_eq^3 = q P_loaded^3 + (1 - q) P_empty^3`` - which is
+    what this sweeps, with ``q`` the loaded fraction.
+
+    The 1.0 row is the control: it has to reproduce the thrust table's own number, or the two
+    readings are not the same bearing. What is still not here is the life modification factor: no
+    lubrication, no contamination, no viscosity ratio, so every number in this table is a catalogue
+    rating life and not a service life.
+    """
+    bearing = bearing or BEARING_6203
+    base = bearing_life_thrust_rows(offsets_mm=(offset_mm,), radial_n_per_m=radial_n_per_m,
+                                    thrust_n=thrust_n, whirl_rpm=whirl_rpm,
+                                    speed_rpm=speed_rpm, bearing=bearing)[0]
+    p_loaded = base["P_n"]
+    p_empty = base["radial_n"]
+    always = bearing_life_h(bearing["C_n"], p_loaded, speed_rpm)
+    rows = []
+    for q in loaded_fractions:
+        q = float(q)
+        if not 0.0 < q <= 1.0:
+            raise ValueError("a loaded fraction is in (0, 1]")
+        p_eq = (q * p_loaded ** 3 + (1.0 - q) * p_empty ** 3) ** (1.0 / 3.0)
+        life = bearing_life_h(bearing["C_n"], p_eq, speed_rpm)
+        rows.append({"loaded_fraction": q, "p_loaded_n": p_loaded, "p_empty_n": p_empty,
+                     "p_eq_n": p_eq, "life_h": life, "always_loaded_h": always,
+                     "gain": life / always})
+    return rows
+
+
+def duty_cycle_markdown(rows) -> str:
+    out = ["| revolutions under the working thrust | equivalent load P | catalogue life | against the always-loaded life |",
+           "| ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.0f%% | %.0f N | %.3g h | %.2fx |"
+                   % (100.0 * r["loaded_fraction"], r["p_eq_n"], r["life_h"], r["gain"]))
+    out.append("")
+    out.append("loaded phase %.0f N, empty phase %.0f N, both at %.0f rpm, radial only in the empty "
+               "phase" % (rows[0]["p_loaded_n"], rows[0]["p_empty_n"], 3000.0))
+    return "\n".join(out)
+
+
 def bearing_life_thrust_markdown(rows, bearing=None, speed_rpm: float = 3000.0) -> str:
     bearing = bearing or BEARING_6203
     out = ["| parallel offset | radial load | thrust | Fa/C0 | e | Y | equivalent load P"

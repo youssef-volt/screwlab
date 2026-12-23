@@ -511,12 +511,36 @@ check("the README quotes the coupling-damping table",
       all(line in _readme for line in screw.coupling_damping_markdown(_zeta).splitlines()
           if line.startswith("|")))
 
+# --- the bearing life at a duty cycle -----------------------------------------------------------
+_rows_d = screw.duty_cycle_life_rows()
+check("the always-loaded row is the thrust table's own life, so the two readings are one bearing",
+      abs(_rows_d[0]["life_h"] - screw.bearing_life_thrust_rows()[-1]["life_h"]) < 1e-9
+      and abs(_rows_d[0]["gain"] - 1.0) < 1e-12,
+      (_rows_d[0]["life_h"], screw.bearing_life_thrust_rows()[-1]["life_h"]))
+check("the equivalent load sits between the loaded and the empty phase at every duty",
+      all(r["p_empty_n"] < r["p_eq_n"] < r["p_loaded_n"] for r in _rows_d[1:]),
+      [(r["loaded_fraction"], r["p_eq_n"]) for r in _rows_d])
+check("and less time under thrust is more life, monotonically",
+      all(a["life_h"] < b["life_h"] for a, b in zip(_rows_d, _rows_d[1:])),
+      [r["life_h"] for r in _rows_d])
+check("the README quotes the duty-cycle table, row for row",
+      all(line in open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                    "README.md")).read()
+          for line in screw.duty_cycle_markdown(_rows_d).splitlines() if line.strip()),
+      screw.duty_cycle_markdown(_rows_d).splitlines()[2:3])
+
+
+# the count check goes last: computed above the last block it counted the wrong set, which is the
+# defect it exists to catch (the README said 135 checks while this file ran more than that)
 check("the README states the number of checks this file runs",
+      ("%d checks" % (ran[0] + 1)) in open(os.path.join(
+          os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read(),
+      ran[0] + 1)
 
-      ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
-
-print()
+# the summary and the exit are the last thing in the file: they were sitting above the last two
+# blocks, so a check added below them could fail and the run still ended zero. And it only says every
+# check passed when they did - it printed "all 139 checks passed" over a failing run.
 if fails:
-    print("%d failure(s): %s" % (len(fails), ", ".join(fails)))
+    print("%d failure(s) of %d: %s" % (len(fails), ran[0], ", ".join(fails)))
     sys.exit(1)
 print("all %d checks passed" % ran[0])
