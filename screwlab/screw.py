@@ -981,6 +981,38 @@ def coupling_rows(ks=(50.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0), nominal_m: f
     return rows
 
 
+#: coupling damping ratios to sweep: a metal bellows coupling is 0.02 to 0.05, an elastomer one 0.1 to
+#: 0.3, and the value the coupling table uses is 0.05 - which is the soft end of a real part
+COUPLING_ZETAS = (0.01, 0.02, 0.05, 0.10, 0.20, 0.40)
+
+
+def coupling_damping_rows(zetas=COUPLING_ZETAS, step_nm: float = 5.0,
+                          whirl_rpm: float = 3389.0, k_nm_per_rad: float = 300.0,
+                          nominal_m: float = 0.020, length_m: float = 0.5) -> list[dict]:
+    """What the coupling's own damping is worth, which the Limits say is not modelled.
+
+    The coupling section prices the torque peak at one damping ratio, 0.05. A real coupling's damping
+    is a supplied property of the element - a metal bellows is at the stiff, lightly damped end and an
+    elastomer spider at the other - so this sweeps it and reports the two numbers that depend on it:
+    the peak a torque step makes, and the amplification a steady once-per-revolution excitation gets
+    when it lands on the driveline's own frequency, which is ``1 / (2 zeta)``.
+
+    The first is the closed form the section already uses, and its control is that a damping ratio of
+    nothing returns 2 - the twice-the-steady-torque peak the section quotes.
+    """
+    j_screw = screw_mass_inertia_kgm2(nominal_m, length_m)
+    f_n = drive_natural_hz(k_nm_per_rad, MOTOR_ROTOR_INERTIA_KGM2, j_screw)
+    rows = []
+    for zeta in zetas:
+        peak = coupling_step_amplification(zeta)
+        rows.append({"zeta": zeta, "peak_over_step": peak, "peak_nm": step_nm * peak,
+                     "at_resonance": 1.0 / (2.0 * zeta),
+                     "settle_cycles": (None if zeta >= 1.0
+                                       else math.log(20.0) / (2.0 * math.pi * zeta)),
+                     "natural_hz": f_n})
+    return rows
+
+
 #: rotor inertias to sweep, kg m^2: a small stepper to a large servo with a brake, three decades
 ROTOR_INERTIAS_KGM2 = (1.0e-5, 1.0e-4, 3.0e-4, 1.0e-3, 3.0e-3, 1.0e-2)
 
@@ -1063,6 +1095,16 @@ def coupling_step_sim(k_coupling_nm_per_rad: float, j_motor_kgm2: float, j_screw
     return {"natural_hz": f, "peak_nm": peak, "steady_nm": steady,
             "amplification": peak / steady if steady else None,
             "zero_crossings": len(zeros)}
+
+
+def coupling_damping_markdown(rows) -> str:
+    out = ["| coupling damping | peak on a 5 N m step | of the step | amplification at resonance | cycles to settle |",
+           "| ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f | %.2f N m | %.2fx | %.1fx | %.1f |" % (
+            r["zeta"], r["peak_nm"], r["peak_over_step"], r["at_resonance"],
+            r["settle_cycles"]))
+    return "\n".join(out)
 
 
 def coupling_markdown(rows) -> str:

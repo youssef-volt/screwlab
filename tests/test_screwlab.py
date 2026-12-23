@@ -496,6 +496,21 @@ check("the README quotes the thrust table, row for row",
       screw.bearing_life_thrust_markdown(_rows_t) in open(os.path.join(
           os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
 
+# --- the coupling's damping, which the Limits say is not modelled: swept rather than assumed
+_zeta = screw.coupling_damping_rows()
+check("no damping is the twice-the-steady-torque peak, to three places",
+      abs(screw.coupling_step_amplification(0.0) - 2.0) < 1e-12
+      and abs(_zeta[0]["peak_over_step"] - 2.0) < 0.05, _zeta[0]["peak_over_step"])
+check("the amplification at resonance is one over twice the damping ratio",
+      all(abs(r["at_resonance"] - 1.0 / (2.0 * r["zeta"])) < 1e-12 for r in _zeta))
+check("more damping is a lower peak, a lower amplification and a shorter settle, in that order",
+      all(a["peak_over_step"] > b["peak_over_step"] and a["at_resonance"] > b["at_resonance"]
+          and a["settle_cycles"] > b["settle_cycles"]
+          for a, b in zip(_zeta, _zeta[1:])))
+check("the README quotes the coupling-damping table",
+      all(line in _readme for line in screw.coupling_damping_markdown(_zeta).splitlines()
+          if line.startswith("|")))
+
 check("the README states the number of checks this file runs",
 
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)
