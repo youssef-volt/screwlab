@@ -468,6 +468,34 @@ check("the README does not call the 6205 the bearing this shaft runs in",
       "the 6205 is the bearing this screw" not in open(os.path.join(
           os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
 
+# --- the thrust path: SKF's X and Y factors, which the package did not have
+_rows_t = screw.bearing_life_thrust_rows(speed_rpm=3000.0)
+# the factors are the catalogue's, not a fit: the 0.25 row is e 0.37, Y 1.20 and X 0.56 throughout
+_e, _x, _y = screw.bearing_factors(0.25)
+check("the factor table interpolates to the catalogue's own row at a row's ratio",
+      abs(_e - 0.37) < 1e-12 and abs(_x - 0.56) < 1e-12 and abs(_y - 1.20) < 1e-12, (_e, _x, _y))
+# and halfway between two rows is halfway between their factors
+_e2, _x2, _y2 = screw.bearing_factors(0.5 * (0.13 + 0.25))
+check("and halfway between two rows is halfway between their factors",
+      abs(_e2 - 0.5 * (0.31 + 0.37)) < 1e-12 and abs(_y2 - 0.5 * (1.40 + 1.20)) < 1e-12,
+      (_e2, _y2))
+# below e the equivalent load is the radial one and nothing else, which is the branch that makes the
+# radial-only table right for a small axial load
+_small = screw.equivalent_dynamic_load(1000.0, 100.0, 4.75e3)
+check("a small axial load leaves the equivalent load at the radial one",
+      _small["branch"] == "radial" and abs(_small["P_n"] - 1000.0) < 1e-12, _small)
+# and above it the formula is the one the catalogue prints
+_big = screw.equivalent_dynamic_load(231.0, 2000.0, 4.75e3)
+check("the combined branch is X Fr + Y Fa with the row's own factors",
+      _big["branch"] == "combined"
+      and abs(_big["P_n"] - (_big["X"] * 231.0 + _big["Y"] * 2000.0)) < 1e-9, _big)
+check("the thrust sets the life and the misalignment barely moves it",
+      abs(_rows_t[0]["life_h"] - _rows_t[-1]["life_h"]) / _rows_t[0]["life_h"] < 0.20
+      and _rows_t[-1]["life_h"] < 0.01 * _rows_t[-1]["radial_only_h"], _rows_t[-1])
+check("the README quotes the thrust table, row for row",
+      screw.bearing_life_thrust_markdown(_rows_t) in open(os.path.join(
+          os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())
+
 check("the README states the number of checks this file runs",
 
       ("%d checks" % (ran[0] + 1)) in _readme, ran[0] + 1)

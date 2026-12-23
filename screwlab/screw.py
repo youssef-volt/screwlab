@@ -1443,3 +1443,106 @@ def misalignment_markdown(rows, radial_n_per_m: float = 1.0e5, thrust_n: float =
             r["offset_mm"], r["radial_force_n"], r["share_of_thrust_pct"],
             r["excitation_over_whirl"], r["magnification"], r["magnified_force_n"]))
     return "\n".join(out)
+
+
+#: SKF's Table 2 for single-row deep-groove ball bearings, normal radial clearance: the limiting
+#: value e and the factors X and Y, against the ratio of axial load to the static rating. Transcribed
+#: from SKF's 2018 "Bearings and Mounted Products" catalogue (the table the product page points at
+#: for the equivalent dynamic bearing load). X is 0.56 on every row of the normal-clearance group;
+#: e and Y are the row's own, and a ratio between rows is interpolated rather than rounded down.
+BEARING_FACTORS_NORMAL = (
+    (0.025, 0.22, 0.56, 2.00),
+    (0.04, 0.24, 0.56, 1.80),
+    (0.07, 0.27, 0.56, 1.60),
+    (0.13, 0.31, 0.56, 1.40),
+    (0.25, 0.37, 0.56, 1.20),
+    (0.50, 0.44, 0.56, 1.00),
+)
+#: SKF's axial-load limit for a single-row deep-groove bearing as a fraction of the static rating.
+#: 0.5 C0 is the general figure; 0.25 C0 applies to small bearings (bore 12 mm or less) and to the
+#: light diameter series, and this bearing is neither.
+AXIAL_LIMIT_FRACTION = 0.5
+
+
+def bearing_factors(fa_over_c0: float, table=BEARING_FACTORS_NORMAL):
+    """e, X and Y for an axial-load ratio, interpolated between the catalogue's rows.
+
+    A ratio below the first row takes that row and one above the last takes the last, which is what
+    the catalogue's own "interpolate, do not round" instruction means at the ends: there is nothing
+    beyond them to interpolate towards.
+    """
+    rows = sorted(table)
+    r = float(fa_over_c0)
+    if r <= rows[0][0]:
+        return rows[0][1], rows[0][2], rows[0][3]
+    if r >= rows[-1][0]:
+        return rows[-1][1], rows[-1][2], rows[-1][3]
+    for (r0, e0, x0, y0), (r1, e1, x1, y1) in zip(rows, rows[1:]):
+        if r0 <= r <= r1:
+            f = (r - r0) / (r1 - r0)
+            return e0 + f * (e1 - e0), x0 + f * (x1 - x0), y0 + f * (y1 - y0)
+    raise ValueError("no bracket for %.4f" % r)
+
+
+def equivalent_dynamic_load(fr_n: float, fa_n: float, C0_n: float, table=BEARING_FACTORS_NORMAL):
+    """SKF's equivalent dynamic bearing load for a combined radial and axial load.
+
+    ``P = Fr`` while the axial load is small enough against the radial one, and ``P = X Fr + Y Fa``
+    above it. Which branch applies is decided by comparing ``Fa/Fr`` with the row's ``e`` - a
+    different ratio from the ``Fa/C0`` that chose the row, and the catalogue warns about confusing
+    them. This is the half the package did not have: every life it printed was a radial one, and a
+    screw's whole job is to make an axial load.
+    """
+    if fr_n < 0.0 or fa_n < 0.0:
+        raise ValueError("loads are not negative")
+    if fr_n == 0.0 and fa_n == 0.0:
+        raise ValueError("a bearing with no load has no life to state")
+    e, x, y = bearing_factors(fa_n / C0_n, table)
+    if fr_n > 0.0 and fa_n / fr_n <= e:
+        return {"P_n": float(fr_n), "e": e, "X": x, "Y": y, "branch": "radial",
+                "fa_over_c0": fa_n / C0_n, "fa_over_fr": (fa_n / fr_n) if fr_n else float("inf")}
+    return {"P_n": x * fr_n + y * fa_n, "e": e, "X": x, "Y": y, "branch": "combined",
+            "fa_over_c0": fa_n / C0_n, "fa_over_fr": (fa_n / fr_n) if fr_n else float("inf")}
+
+
+def bearing_life_thrust_rows(offsets_mm=MISALIGNMENT_MM, radial_n_per_m: float = 1.0e5,
+                             thrust_n: float = 2000.0, whirl_rpm: float = 3389.0,
+                             speed_rpm: float = 3000.0, bearing=None) -> list[dict]:
+    """The same bearing, read with the thrust it actually carries.
+
+    The section above reads the catalogue life at the misalignment's radial force alone and says so:
+    "the thrust path is not in it, because this package has no X and Y factors; adding it would only
+    shorten every number here". This adds them. The thrust is the load a screw exists to make, and
+    on this cell it is an order of magnitude above the radial force, so the two readings are not
+    near each other.
+    """
+    bearing = bearing or BEARING_6203
+    rows = []
+    for mm in offsets_mm:
+        base = misalignment_rows(offsets_mm=(mm,), radial_n_per_m=radial_n_per_m,
+                                 thrust_n=thrust_n, whirl_rpm=whirl_rpm, speed_rpm=speed_rpm)[0]
+        fr = base["magnified_force_n"]
+        eq = equivalent_dynamic_load(fr, thrust_n, bearing["C0_n"])
+        radial_only = bearing_life_h(bearing["C_n"], fr, speed_rpm)
+        rows.append({"offset_mm": mm, "radial_n": fr, "thrust_n": thrust_n,
+                     "fa_over_c0": eq["fa_over_c0"], "fa_over_fr": eq["fa_over_fr"],
+                     "e": eq["e"], "X": eq["X"], "Y": eq["Y"], "branch": eq["branch"],
+                     "P_n": eq["P_n"],
+                     "life_h": bearing_life_h(bearing["C_n"], eq["P_n"], speed_rpm),
+                     "radial_only_h": radial_only,
+                     "ratio": radial_only / bearing_life_h(bearing["C_n"], eq["P_n"], speed_rpm),
+                     "axial_capacity_pct": 100.0 * thrust_n
+                     / (AXIAL_LIMIT_FRACTION * bearing["C0_n"])})
+    return rows
+
+
+def bearing_life_thrust_markdown(rows, bearing=None, speed_rpm: float = 3000.0) -> str:
+    bearing = bearing or BEARING_6203
+    out = ["| parallel offset | radial load | thrust | Fa/C0 | e | Y | equivalent load P"
+           " | life with the thrust | life radial-only | ratio |",
+           "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in rows:
+        out.append("| %.2f mm | %.0f N | %.0f N | %.3f | %.3f | %.2f | %.0f N | %.3g h | %.3g h | %.0fx |" % (
+            r["offset_mm"], r["radial_n"], r["thrust_n"], r["fa_over_c0"], r["e"], r["Y"],
+            r["P_n"], r["life_h"], r["radial_only_h"], r["ratio"]))
+    return "\n".join(out)

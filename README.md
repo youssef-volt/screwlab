@@ -789,6 +789,54 @@ the thrust the screw carries is not in this table and it is the load the screw e
 costs, because this package has no X and Y factors to combine radial and thrust load with; the 2000 N
 of thrust the screw carries is a separate calculation and would only shorten these numbers.
 
+## The same bearing with the thrust in it
+
+The section above ends by saying what it cannot do, and it is the half that matters: a screw exists to
+make an axial load, and every life above is a radial one. SKF's Table 2 supplies the missing factors
+for a single-row deep-groove bearing at normal clearance - the limiting value `e`, `X` = 0.56, and `Y`
+against the ratio of axial load to the static rating - and `bearing_factors` interpolates between its
+rows rather than rounding to a favourable one, which is what the catalogue's own note asks for. Which
+branch applies is a different comparison from the one that picked the row: `Fa/Fr` against `e`, not
+`Fa/C0`.
+
+```bash
+python3 -c "from screwlab import screw; print(screw.bearing_life_thrust_markdown(screw.bearing_life_thrust_rows(speed_rpm=3000.0)))"
+```
+```
+| parallel offset | radial load | thrust | Fa/C0 | e | Y | equivalent load P | life with the thrust | life radial-only | ratio |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.02 mm | 9 N | 2000 N | 0.421 | 0.418 | 1.06 | 2131 N | 565 h | 6.93e+09 h | 12265322x |
+| 0.05 mm | 23 N | 2000 N | 0.421 | 0.418 | 1.06 | 2139 N | 559 h | 4.44e+08 h | 793589x |
+| 0.10 mm | 46 N | 2000 N | 0.421 | 0.418 | 1.06 | 2152 N | 549 h | 5.55e+07 h | 101010x |
+| 0.20 mm | 92 N | 2000 N | 0.421 | 0.418 | 1.06 | 2178 N | 530 h | 6.93e+06 h | 13087x |
+| 0.50 mm | 231 N | 2000 N | 0.421 | 0.418 | 1.06 | 2256 N | 477 h | 4.44e+05 h | 930x |
+```
+
+The thrust is 2000 N on a 4.75 kN static rating, so `Fa/C0` is 0.421 and the row is interpolated
+between 0.25 and 0.50: `e` = 0.418, `Y` = 1.06, `X` = 0.56. `Fa/Fr` is 220 at the smallest offset and
+8.7 at the largest, so every row is on the combined branch and `P` is `0.56 Fr + 1.06 Fa`, which is
+2131 N at 0.02 mm and 2256 N at 0.50 mm. The thrust sets the load and the radial force barely moves
+it, which is why the life column is almost flat: 565 hours at 0.02 mm and 477 at half a millimetre,
+against 6.9e9 and 4.4e5 for the radial load alone.
+
+So the sentence the section above ends with needs its other half. Half a millimetre of misalignment is
+not a bearing-life problem on its own, and this bearing under this thrust is: 477 hours is twenty days
+of continuous running, and the radial-only column overstated it by a factor of 930. The two readings
+are not two estimates of the same thing - one is a load the misalignment adds and the other is the
+load the screw exists to make, and the second is 8.7 times the first at the offset that matters.
+
+There is a second limit in the same table, and it is not about life. SKF puts the axial capacity of a
+single-row deep-groove bearing at 0.5 C0 - 0.25 C0 for a bore of 12 mm or less and for the light
+diameter series, which this one is not - so 2375 N here, and 2000 N of thrust is 84% of it. A 6203 on
+this screw is not comfortably rated; it is just rated. A smaller bearing would not carry the thrust at
+all, which is the part of "which journal the design actually has" that the rating alone did not say.
+
+What is still outside it: a real bearing's X and Y depend on the internal clearance the bearing is
+installed with rather than the one on the box, on the preload a pair is set to, and on the fits; and
+the life here is still a catalogue rating life with no lubrication, contamination or temperature
+modification in it. The table is the standard calculation with the right factors in it, not a service
+life.
+
 ## Limits
 
 - **A model, not a part.** Nothing was measured and no screw was run. The thread is a square thread
@@ -849,7 +897,7 @@ twice the steady shaft torque on a step. What is still not modelled is a real co
   is 231 N on the bearings. That is a bearing-life question and not a stability one, and the section on the
   bearing answers it: against a 6203's 9.95 kN rating half a millimetre of offset is 231 N and a
   catalogue life of 4.4e5 hours at 3000 rpm, radial only - a rating-life extrapolation, not a service
-  life. The thrust path is still outside it, because this package has no X and Y factors. The rotor
+  life. The thrust path is in now (`bearing_life_thrust_rows`, the section above), with SKF's X and Y factors: on this screw's 2000 N of thrust the equivalent load is 2256 N rather than the 231 N the misalignment adds, and the life is 477 hours rather than the 4.44e5 the radial column quotes - a factor of 930 - and the thrust is 84% of the 0.5 C0 axial capacity, so the bearing is just rated rather than comfortably rated. What is still outside it is the clearance and preload the factors depend on in a real installation, and any lubrication or contamination modification. The rotor
 inertia is an assumption rather than a part, and the section above sweeps it over three decades: it
 moves the driveline frequency by a factor of 2.7 and the stiffness that would reach the whirl only from
 1.1 to 7.7 N m/rad, because the reduced inertia saturates on the screw's own - so the conclusion that
@@ -860,7 +908,7 @@ no practical coupling reaches the whirl rests on the screw and not on the motor.
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              125 checks, no pytest
+tests/              131 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```
