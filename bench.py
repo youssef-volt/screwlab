@@ -259,7 +259,9 @@ def write_page(rep):
             "<h2>The bearing, which is a life and not a whirl</h2>",
             md_to_html(screw.bearing_life_markdown(rep["bearing_life"])),
             "<h2>The life the thrust table quotes, read at a duty cycle</h2>",
-            md_to_html(screw.duty_cycle_markdown(rep["duty_cycle"]))]
+            md_to_html(screw.duty_cycle_markdown(rep["duty_cycle"])),
+            "<h2>A duty that varies continuously, which the two-phase sum only approximates</h2>",
+            md_to_html(screw.continuous_duty_markdown(rep["continuous_duty"]))]
     with open(os.path.join(docs, "index.html"), "w") as fh:
         fh.write("\n".join(html) + "\n")
     for name in ("lead_angle.png", "bearing_pair.png"):
@@ -290,7 +292,8 @@ def main():
                "at_3000": screw.misalignment_rows(speed_rpm=3000.0),
                "at_1500": screw.misalignment_rows(speed_rpm=1500.0)},
            "bearing_life": screw.bearing_life_rows(speed_rpm=3000.0),
-           "duty_cycle": screw.duty_cycle_life_rows()}
+           "duty_cycle": screw.duty_cycle_life_rows(),
+           "continuous_duty": screw.continuous_duty_rows()}
     with open(os.path.join(RES, "screw.json"), "w") as fh:
         json.dump(rep, fh, indent=1)
     print(lead_angle_table(sweep))
