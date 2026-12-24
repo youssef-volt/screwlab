@@ -1146,5 +1146,112 @@
    "life_error_pct": 49.223501978721984,
    "always_loaded_h": 476.81101833152513
   }
+ ],
+ "viscosity_ratio": [
+  {
+   "nu_mm2_s": 10.0,
+   "speed_rpm": 500.0,
+   "nu1_mm2_s": 48.48919566946046,
+   "kappa": 0.20623150914211216,
+   "branch": "under 1000 r/min"
+  },
+  {
+   "nu_mm2_s": 10.0,
+   "speed_rpm": 1000.0,
+   "nu1_mm2_s": 26.655699499159155,
+   "kappa": 0.37515428924742517,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 10.0,
+   "speed_rpm": 3000.0,
+   "nu1_mm2_s": 15.389675281277311,
+   "kappa": 0.6497862896539309,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 10.0,
+   "speed_rpm": 6000.0,
+   "nu1_mm2_s": 10.882143751650176,
+   "kappa": 0.9189365834726814,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 10.0,
+   "speed_rpm": 12000.0,
+   "nu1_mm2_s": 7.694837640638656,
+   "kappa": 1.2995725793078619,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 22.0,
+   "speed_rpm": 500.0,
+   "nu1_mm2_s": 48.48919566946046,
+   "kappa": 0.45370932011264675,
+   "branch": "under 1000 r/min"
+  },
+  {
+   "nu_mm2_s": 22.0,
+   "speed_rpm": 1000.0,
+   "nu1_mm2_s": 26.655699499159155,
+   "kappa": 0.8253394363443354,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 22.0,
+   "speed_rpm": 3000.0,
+   "nu1_mm2_s": 15.389675281277311,
+   "kappa": 1.429529837238648,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 22.0,
+   "speed_rpm": 6000.0,
+   "nu1_mm2_s": 10.882143751650176,
+   "kappa": 2.021660483639899,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 22.0,
+   "speed_rpm": 12000.0,
+   "nu1_mm2_s": 7.694837640638656,
+   "kappa": 2.859059674477296,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 46.0,
+   "speed_rpm": 500.0,
+   "nu1_mm2_s": 48.48919566946046,
+   "kappa": 0.948664942053716,
+   "branch": "under 1000 r/min"
+  },
+  {
+   "nu_mm2_s": 46.0,
+   "speed_rpm": 1000.0,
+   "nu1_mm2_s": 26.655699499159155,
+   "kappa": 1.7257097305381557,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 46.0,
+   "speed_rpm": 3000.0,
+   "nu1_mm2_s": 15.389675281277311,
+   "kappa": 2.989016932408082,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 46.0,
+   "speed_rpm": 6000.0,
+   "nu1_mm2_s": 10.882143751650176,
+   "kappa": 4.227108283974334,
+   "branch": "1000 r/min and over"
+  },
+  {
+   "nu_mm2_s": 46.0,
+   "speed_rpm": 12000.0,
+   "nu1_mm2_s": 7.694837640638656,
+   "kappa": 5.978033864816164,
+   "branch": "1000 r/min and over"
+  }
  ]
 }

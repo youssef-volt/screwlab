@@ -30,7 +30,7 @@ rather than a decimal.
 
 ```sh
 python3 bench.py                          # figures, tables, results/screw.json
-python3 tests/test_screwlab.py            # 146 checks
+python3 tests/test_screwlab.py            # 149 checks
 ```
 
 The check that these are the numbers the current code produces: clone the repository, run the
@@ -941,6 +941,56 @@ than the noise on a catalogue rating and less than the uncertainty in everything
 <!-- continuous_duty:end -->
 ```
 
+## The viscosity ratio, which is half of the life factor
+
+The Limits say there is no life modification factor in this file at all, and ISO 281:2007 is where
+one comes from: the standard replaces the basic rating life with `a1 aISO L10` and reads `aISO` off a
+diagram at two arguments - the viscosity ratio `kappa = nu / nu1`, and `eC Cu / P`, the contamination
+factor times the bearing's fatigue load limit over its equivalent load. Half of that is closed-form
+in the standard's own equations and is computed here; the other half is one multiplication, because
+the bearing table above already carries `Cu`; the diagram is not drawn, and the reason is in the
+section's last paragraph.
+
+```bash
+python3 -c "from screwlab import screw as S; print(S.viscosity_ratio_markdown(S.viscosity_ratio_rows()))"
+```
+```
+| oil at operating temperature | speed | reference viscosity | kappa | the branch |
+| ---: | ---: | ---: | ---: | --- |
+| 10 mm2/s | 500 r/min | 48.5 mm2/s | 0.21 | under 1000 r/min |
+| 10 mm2/s | 1000 r/min | 26.7 mm2/s | 0.38 | 1000 r/min and over |
+| 10 mm2/s | 3000 r/min | 15.4 mm2/s | 0.65 | 1000 r/min and over |
+| 10 mm2/s | 6000 r/min | 10.9 mm2/s | 0.92 | 1000 r/min and over |
+| 10 mm2/s | 12000 r/min | 7.7 mm2/s | 1.30 | 1000 r/min and over |
+| 22 mm2/s | 500 r/min | 48.5 mm2/s | 0.45 | under 1000 r/min |
+| 22 mm2/s | 1000 r/min | 26.7 mm2/s | 0.83 | 1000 r/min and over |
+| 22 mm2/s | 3000 r/min | 15.4 mm2/s | 1.43 | 1000 r/min and over |
+| 22 mm2/s | 6000 r/min | 10.9 mm2/s | 2.02 | 1000 r/min and over |
+| 22 mm2/s | 12000 r/min | 7.7 mm2/s | 2.86 | 1000 r/min and over |
+| 46 mm2/s | 500 r/min | 48.5 mm2/s | 0.95 | under 1000 r/min |
+| 46 mm2/s | 1000 r/min | 26.7 mm2/s | 1.73 | 1000 r/min and over |
+| 46 mm2/s | 3000 r/min | 15.4 mm2/s | 2.99 | 1000 r/min and over |
+| 46 mm2/s | 6000 r/min | 10.9 mm2/s | 4.23 | 1000 r/min and over |
+| 46 mm2/s | 12000 r/min | 7.7 mm2/s | 5.98 | 1000 r/min and over |
+```
+
+Two things in that table are the standard's rather than this file's. The reference viscosity falls
+with speed, so an oil that is generously viscous at 500 r/min is thin at 12000 - kappa goes from 2.99
+to 0.40 on the same VG 68, and the 10 mm2/s oil is below 1 everywhere except at the top speed, which
+is the direction that costs life. And the standard's two equations do not meet: at exactly 1000 r/min
+equation (28) gives 27.28 mm2/s and equation (29) gives 26.66 on a 28.5 mm pitch diameter, a 2.3%
+step, so kappa steps with them. The table prints both sides of the switch rather than smoothing a
+discontinuity the standard has.
+
+What this does not do is turn into a life. `aISO` is drawn as Figures 3 to 6 of ISO 281:2007, not
+written as an equation, and a curve traced off a figure here would be a supplied constant wearing a
+computation's clothes - the same objection the Limits raise about scuffing in the gear file. What the
+section gives is the two numbers the diagram would be read at, on this screw's own bearing: `Cu` is
+200 N, the equivalent load the thrust table computes is 2256 N, so the second argument is 0.089 times
+whatever contamination factor the installation has - and the first is in the table. So the life
+tables above stay basic rating lives, and this is the statement of what would change them and by how
+much of an argument.
+
 ## Limits
 
 - **A model, not a part.** Nothing was measured and no screw was run. The thread is a square thread
@@ -1010,8 +1060,8 @@ twice the steady shaft torque on a step. The coupling's damping is swept now (`c
   spent at each, so the same bearing at half the revolutions under thrust lives twice as long and at
   a tenth nearly ten times as long, with the 100% row reproducing the thrust table's own 477 hours as
   the control. What is still outside it is the clearance and preload the factors depend on in a real
-  installation, any lubrication or contamination modification - there is no life modification factor
-  here at all - and a duty cycle whose load varies continuously rather than in two
+  installation, any lubrication or contamination modification - the file computes the two arguments
+  the factor is read at and not the diagram (the viscosity-ratio section below) - and a duty cycle whose load varies continuously rather than in two
   phases is in now (`continuous_duty_rows`, the section below): the integral reproduces the
   two-phase sum exactly on a square duty, and at the same mean a triangle reads 17.7% lower in
   equivalent load and 79% longer in life, a `sin^2` 12.6% and 50% - so the two-phase reading of a
@@ -1026,7 +1076,7 @@ no practical coupling reaches the whirl rests on the screw and not on the motor.
 ```text
 screwlab/screw.py   the geometry, torque, efficiency, self-locking and whirl
 bench.py            every table and figure in this README
-tests/              146 checks, no pytest
+tests/              149 checks, no pytest
 figures/            regenerated by bench.py
 results/            screw.json, regenerated by bench.py
 ```

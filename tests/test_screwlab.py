@@ -141,6 +141,18 @@ check("the README quotes the lead-angle table in full",
       bench.lead_angle_table(screw.lead_angle_sweep()) in _readme)
 check("the README quotes the friction table in full", bench.friction_table() in _readme)
 check("the README quotes the length table in full", bench.length_table() in _readme)
+_vr = screw.viscosity_ratio_rows()
+check("the README quotes the viscosity-ratio table in full",
+      screw.viscosity_ratio_markdown(_vr) in _readme)
+check("kappa is the oil over the standard's reference viscosity, and the reference falls with speed",
+      all(abs(r["kappa"] - r["nu_mm2_s"] / r["nu1_mm2_s"]) < 1e-12 for r in _vr)
+      and all(b["nu1_mm2_s"] < a["nu1_mm2_s"]
+              for a, b in zip(_vr[:5], _vr[1:5])),
+      [round(r["kappa"], 3) for r in _vr[:5]])
+check("the standard's two equations do not meet at 1000 r/min, and the table does not smooth it",
+      abs(screw.reference_viscosity_mm2_s(999.999, 28.5)
+          / screw.reference_viscosity_mm2_s(1000.0, 28.5) - 1.0) > 0.02,
+      screw.reference_viscosity_mm2_s(999.999, 28.5) / screw.reference_viscosity_mm2_s(1000.0, 28.5) - 1.0)
 # ---- the flank angle and the collar, the two thread omissions ----
 check("a trapezoidal flank raises the friction by 1/cos(flank)",
       abs(screw.mu_effective(0.15, 15.0) - 0.15 / math.cos(math.radians(15.0))) < 1e-12

@@ -261,7 +261,13 @@ def write_page(rep):
             "<h2>The life the thrust table quotes, read at a duty cycle</h2>",
             md_to_html(screw.duty_cycle_markdown(rep["duty_cycle"])),
             "<h2>A duty that varies continuously, which the two-phase sum only approximates</h2>",
-            md_to_html(screw.continuous_duty_markdown(rep["continuous_duty"]))]
+            md_to_html(screw.continuous_duty_markdown(rep["continuous_duty"])),
+            "<h2>The viscosity ratio, which is half of the life factor</h2>",
+            "<p>ISO 281:2007 reads its life modification factor off a diagram at two arguments: the "
+            "viscosity ratio kappa, and eC Cu / P. The first is closed-form in the standard's own "
+            "equations and is computed here; the diagram is not drawn, so the life tables stay basic "
+            "rating lives.</p>",
+            md_to_html(screw.viscosity_ratio_markdown(rep["viscosity_ratio"]))]
     with open(os.path.join(docs, "index.html"), "w") as fh:
         fh.write("\n".join(html) + "\n")
     for name in ("lead_angle.png", "bearing_pair.png"):
@@ -293,9 +299,12 @@ def main():
                "at_1500": screw.misalignment_rows(speed_rpm=1500.0)},
            "bearing_life": screw.bearing_life_rows(speed_rpm=3000.0),
            "duty_cycle": screw.duty_cycle_life_rows(),
-           "continuous_duty": screw.continuous_duty_rows()}
+           "continuous_duty": screw.continuous_duty_rows(),
+           "viscosity_ratio": screw.viscosity_ratio_rows()}
     with open(os.path.join(RES, "screw.json"), "w") as fh:
         json.dump(rep, fh, indent=1)
+    print(screw.viscosity_ratio_markdown(screw.viscosity_ratio_rows()))
+    print()
     print(lead_angle_table(sweep))
     print()
     print(friction_table())

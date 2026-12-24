@@ -1404,6 +1404,65 @@ BEARING_6203 = {"C_n": 9.95e3, "C0_n": 4.75e3, "Pu_n": 0.2e3, "bore_mm": 17.0}
 BEARING_6205 = {"C_n": 14.8e3, "C0_n": 7.8e3, "Pu_n": 0.335e3, "bore_mm": 25.0}
 
 
+#: kinematic viscosities at the operating temperature a shop's oils actually reach, mm2/s: an ISO VG 32
+#: at 60 C, a VG 68 at 60 C, and a VG 220 at 60 C - the three a screw's housing might hold.
+OIL_NU_MM2_S = (10.0, 22.0, 46.0)
+
+
+def reference_viscosity_mm2_s(speed_rpm: float, dpw_mm: float) -> float:
+    """ISO 281:2007 equations (28) and (29): the reference kinematic viscosity for adequate lubrication.
+
+    ``nu1 = 45000 n^-0.83 Dpw^-0.5`` below 1000 r/min and ``nu1 = 4500 n^-0.5 Dpw^-0.5`` above it. The
+    two branches are separate empirical fits rather than one curve, and they do not quite meet: at
+    exactly 1000 r/min the first gives 27.28 mm2/s and the second 26.66 on a 28.5 mm pitch diameter, a
+    2.3% step. The standard switches there, so kappa steps with it, and the table below prints both
+    sides of the switch rather than smoothing it.
+    """
+    if speed_rpm <= 0.0 or dpw_mm <= 0.0:
+        raise ValueError("a speed and a pitch diameter are positive")
+    if speed_rpm < 1000.0:
+        return 45000.0 * speed_rpm ** -0.83 * dpw_mm ** -0.5
+    return 4500.0 * speed_rpm ** -0.5 * dpw_mm ** -0.5
+
+
+def viscosity_ratio(nu_mm2_s: float, speed_rpm: float, dpw_mm: float) -> float:
+    """kappa, the viscosity ratio: the oil's viscosity at operating temperature over the reference."""
+    return nu_mm2_s / reference_viscosity_mm2_s(speed_rpm, dpw_mm)
+
+
+def viscosity_ratio_rows(speeds_rpm=(500.0, 1000.0, 3000.0, 6000.0, 12000.0),
+                         dpw_mm: float = 28.5, nus=OIL_NU_MM2_S) -> list[dict]:
+    """The lubrication half of the life modification factor, which the Limits say is absent.
+
+    ISO 281:2007 replaces the basic rating life with ``a1 aISO L10``, and ``aISO`` is read from a
+    diagram at two arguments: the viscosity ratio kappa, and ``eC Cu / P`` - the contamination factor
+    times the bearing's fatigue load limit over its equivalent load. This computes the first of the
+    two exactly, from the standard's own equations, and the second is one multiplication away because
+    the bearing table above already carries ``Cu``. What is not here is the diagram: the standard
+    draws ``aISO`` as Figures 3 to 6 rather than as an equation, and a curve this file traced off a
+    figure would be a supplied constant dressed as a computation. So the life tables above stay basic
+    rating lives, and this says what their modification factor would be read at.
+    """
+    rows = []
+    for nu in nus:
+        for rpm in speeds_rpm:
+            nu1 = reference_viscosity_mm2_s(rpm, dpw_mm)
+            rows.append({"nu_mm2_s": nu, "speed_rpm": rpm, "nu1_mm2_s": nu1,
+                         "kappa": nu / nu1,
+                         "branch": "under 1000 r/min" if rpm < 1000.0 else "1000 r/min and over"})
+    return rows
+
+
+def viscosity_ratio_markdown(rows, dpw_mm: float = 28.5, Pu_n: float = 0.2e3,
+                             P_n: float = 2256.0) -> str:
+    out = ["| oil at operating temperature | speed | reference viscosity | kappa | the branch |",
+           "| ---: | ---: | ---: | ---: | --- |"]
+    for r in rows:
+        out.append("| %.0f mm2/s | %.0f r/min | %.1f mm2/s | %.2f | %s |" % (
+            r["nu_mm2_s"], r["speed_rpm"], r["nu1_mm2_s"], r["kappa"], r["branch"]))
+    return "\n".join(out)
+
+
 def bearing_life_mrev(C_n: float, P_n: float, exponent: float = 3.0) -> float:
     """Basic rating life in millions of revolutions: ``(C/P)^p``, with p = 3 for a ball bearing."""
     if P_n <= 0.0:
