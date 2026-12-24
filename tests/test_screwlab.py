@@ -1,6 +1,7 @@
 """Plain asserts, no pytest: python3 tests/test_screwlab.py"""
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -350,9 +351,9 @@ for _line in screw.gearbox_speed_markdown(_gs).splitlines():
 
 
 
-def test_the_single_friction_coefficient_is_priced():
+def _single_friction_coefficient_is_priced():
     """One mu covers the whole thread; the sweep says what that costs between lubricated and dry."""
-    rows = sc.mu_sweep()
+    rows = screw.mu_sweep()
     assert [r["mu"] for r in rows] == [0.05, 0.10, 0.15, 0.20, 0.25]
     # torque up and efficiency down, monotonically, all the way
     for a, b in zip(rows, rows[1:]):
@@ -361,12 +362,17 @@ def test_the_single_friction_coefficient_is_priced():
     # the one place the answer changes kind: it back-drives below tan(lambda), holds above
     assert rows[0]["lower_nm"] < 0.0 and not rows[0]["self_locking"]
     assert rows[1]["self_locking"]
-    assert abs(math.tan(sc.lead_angle(0.020, 0.004)) - 0.071) < 0.002
+    assert abs(math.tan(screw.lead_angle(0.020, 0.004)) - 0.071) < 0.002
     # and the README has to carry the whole table
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     text = open(os.path.join(root, "README.md")).read()
-    for line in sc.mu_markdown(rows).splitlines():
+    for line in screw.mu_markdown(rows).splitlines():
         assert line in text, line
+    return True
+
+
+check("one friction coefficient covers the thread, and the sweep prices the range",
+      _single_friction_coefficient_is_priced())
 
 # --- the motor, which is the last efficiency in the chain --------------------------------
 _motor_rows = screw.motor_efficiency_rows()
@@ -562,6 +568,11 @@ check("the README quotes the continuous-duty table and the paragraph that reads 
 
 # the count check goes last: computed above the last block it counted the wrong set, which is the
 # defect it exists to catch (the README said 135 checks while this file ran more than that)
+_source = open(os.path.abspath(__file__)).read()
+_uncalled = [n for n in re.findall(r"^def (test_\w+)", _source, re.M)
+             if len(re.findall(r"\b%s\b" % n, _source)) < 2]
+check("every test function in this file is called by it", not _uncalled, _uncalled)
+
 check("the README states the number of checks this file runs",
       ("%d checks" % (ran[0] + 1)) in open(os.path.join(
           os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read(),
