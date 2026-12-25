@@ -585,10 +585,12 @@ _uncalled = [n for n in re.findall(r"^def (test_\w+)", _source, re.M)
              if len(re.findall(r"\b%s\b" % n, _source)) < 2]
 check("every test function in this file is called by it", not _uncalled, _uncalled)
 
-check("the README states the number of checks this file runs",
-      ("%d checks" % (ran[0] + 1)) in open(os.path.join(
-          os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read(),
-      ran[0] + 1)
+#: every count the README states, not one string: the README carries two, and a check for one of
+#: them passes while the other goes stale - which is the same hole, one string wider.
+_quoted = [int(m) for m in re.findall(r"(\d+) checks", open(os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md")).read())]
+check("every count of checks the README states is the number this file runs",
+      bool(_quoted) and all(q == ran[0] + 1 for q in _quoted), _quoted)
 
 
 if fails:
