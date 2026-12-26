@@ -585,6 +585,14 @@ _uncalled = [n for n in re.findall(r"^def (test_\w+)", _source, re.M)
              if len(re.findall(r"\b%s\b" % n, _source)) < 2]
 check("every test function in this file is called by it", not _uncalled, _uncalled)
 
+#: a claim test: the pair's geometry is in (span_sweep), so no sentence may say there is no pair
+_readme_text = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                 "README.md"), encoding="utf-8").read().lower()
+check("the Limits do not say the model has no bearing pair, because span_sweep is one",
+      "not a bearing pair" not in _readme_text
+      and abs(screw.span_sweep()[0]["radial_10"] * (screw.span_sweep()[0]["span_mm"] * 1e-3) ** 2 / 2.0
+              - screw.span_sweep()[0]["tilt_10"]) < 1e-6)
+
 #: every count the README states, not one string: the README carries two, and a check for one of
 #: them passes while the other goes stale - which is the same hole, one string wider.
 _quoted = [int(m) for m in re.findall(r"(\d+) checks", open(os.path.join(
