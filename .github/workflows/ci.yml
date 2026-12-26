@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rebuild-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # pinned to the versions the committed numbers and figures were produced with: an unpinned
+      # matplotlib writes its version into the PNG and would turn a version difference into a
+      # changed figure
+      - run: python -m pip install "numpy==2.2.6" "matplotlib==3.10.9"
+      - name: the committed tables and figures are what this code produces
+        run: |
+          cp results/screw.json /tmp/committed-screw.json
+          rm -rf results figures docs
+          python bench.py
+          git status --short -- README.md docs figures
+          test -z "$(git status --short -- README.md docs figures)"
+          python tools/check_committed.py /tmp/committed-screw.json results/screw.json --rtol 1e-9
+      - name: the checks
+        run: python tests/test_screwlab.py

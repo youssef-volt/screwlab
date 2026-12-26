@@ -5,6 +5,7 @@
   <img alt="deps" src="https://img.shields.io/badge/deps-numpy%C2%B7%20matplotlib-0b7285?style=flat-square">
   <img alt="lead screw" src="https://img.shields.io/badge/lead%20screw-actuator-1f6f43?style=flat-square">
   <img alt="code licence" src="https://img.shields.io/badge/code%20licence-MIT-1f6f43?style=flat-square">
+  <img alt="ci" src="https://github.com/youssef-volt/screwlab/actions/workflows/ci.yml/badge.svg">
 </p>
 
 <p align="center">
@@ -32,6 +33,11 @@ rather than a decimal.
 python3 bench.py                          # figures, tables, results/screw.json
 python3 tests/test_screwlab.py            # 150 checks
 ```
+
+The workflow in `.github/workflows/ci.yml` runs both of those on every push: it deletes `results/`,
+`figures/` and `docs/`, rebuilds them, requires the README, the page and the figures back byte for byte
+and `results/screw.json` back to a relative 1e-9, then runs the 150 checks. The badge above is that
+run, not a claim about it.
 
 The check that these are the numbers the current code produces: clone the repository, run the
 generator above, and require `git status` empty. Nothing here is cached, so that re-simulates
